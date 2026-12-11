@@ -42,7 +42,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .meta{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:13px;margin:0 2px 8px}
 .meta select{border:0;background:none;color:var(--mute);cursor:pointer}
 .list{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.row{display:grid;grid-template-columns:92px minmax(0,1fr) auto 34px;gap:12px;align-items:center;padding:10px 12px 10px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) auto 30px 30px;gap:12px;align-items:center;padding:10px 12px 10px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row:hover{background:var(--hover)}
 .row.open{background:var(--hover)}
@@ -114,8 +114,6 @@ footer{max-width:1440px;margin:0 auto;padding:0 20px 40px;color:var(--faint);fon
 @media (max-width:980px){
   .wrap{grid-template-columns:1fr;padding:12px 12px 80px}
   aside{position:static;max-height:none;display:none}
-  body.planview aside{display:block}
-  body.planview main{display:none}
   .top{padding:10px 12px;gap:10px}.filters{padding:0 12px 10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .brand small{display:none}.search kbd{display:none}.secs{min-width:560px}
   .row{grid-template-columns:74px minmax(0,1fr) 32px}
@@ -123,12 +121,70 @@ footer{max-width:1440px;margin:0 auto;padding:0 20px 40px;color:var(--faint);fon
   .row .add{grid-column:3;grid-row:1/3}
   .det{padding:4px 12px 14px}
   .tabs{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--panel);border-top:1px solid var(--line)}
+  .views{display:none}
+  #ttv{grid-template-columns:1fr;padding:12px 12px 90px}
+  .ttside{position:static;max-height:none}
+  .dsc{padding:2px 12px 14px}
+  .row{grid-template-columns:74px minmax(0,1fr) 32px 32px!important}
+  .row .desc{grid-column:3;grid-row:1/3}
+  .row .add{grid-column:4!important}
   .tabs button{flex:1;height:52px;border:0;background:none;font-weight:550;color:var(--mute)}
   .tabs button.on{color:var(--acc)}
   footer{padding-bottom:80px}
 }
 .loading{padding:60px 20px;text-align:center;color:var(--mute)}
+.views{display:flex;gap:2px;background:var(--hover);border:1px solid var(--line);padding:3px;border-radius:10px;flex:none}
+.views button{border:0;background:none;height:32px;padding:0 14px;border-radius:7px;cursor:pointer;color:var(--mute);font-weight:550;font-size:13.5px}
+.views button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.views b{font:600 11px var(--mono);background:var(--acc);color:#fff;border-radius:999px;padding:1px 6px;margin-left:6px}
+.desc{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;color:var(--mute);font:600 12px Inter,system-ui;display:grid;place-items:center}
+.desc:hover,.desc.on{border-color:var(--acc);color:var(--acc)}.desc.on{background:var(--acc-soft)}
+.desc:disabled{opacity:.35;cursor:default;border-color:var(--line);color:var(--mute)}
+.dsc{padding:2px 14px 14px 120px;background:var(--hover);font-size:14px;line-height:1.6}
+.dsc p{margin:0;max-width:80ch}
+.dbtn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:2px 8px;font-size:12.5px;cursor:pointer;color:var(--acc)}
+#ttv{display:none;max-width:1440px;margin:0 auto;padding:18px 20px 60px;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+body.v-tt #ttv{display:grid}
+body.v-tt .filters,body.v-tt .wrap,body.v-tt .search{display:none}
+body.v-tt .top{justify-content:space-between}
+.tthead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.tthead h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.tthead .sub{display:block;margin-top:2px;font-size:13px}
+.tgl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer}
+.ttbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 12px 14px 6px;overflow-x:auto}
+.g{min-width:560px;font-size:11px;user-select:none}
+.gh,.gb{display:grid;grid-template-columns:44px repeat(var(--days),minmax(0,1fr))}
+.gh div{text-align:center;color:var(--mute);font-weight:600;padding-bottom:6px;font-size:12px}
+.gb{position:relative}
+.gb .hrs{position:relative}
+.gb .hrs span{position:absolute;right:6px;transform:translateY(-7px);color:var(--faint);font:11px var(--mono)}
+.gb .col{position:relative;border-left:1px solid var(--line);cursor:pointer;background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% var(--hh)}
+.gb .col:hover{background-color:color-mix(in srgb,var(--hover) 60%,transparent)}
+.sl{position:absolute;left:3px;right:3px;border:1px dashed color-mix(in srgb,var(--faint) 45%,transparent);border-radius:6px;color:var(--faint);font:500 10.5px var(--mono);padding:3px 5px;pointer-events:none}
+.sl.pk{border:2px solid var(--acc);color:var(--acc);background:var(--acc-soft)}
+.lunch{position:absolute;left:44px;right:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--line) 70%,transparent) 8px 9px);border-block:1px dashed var(--line);color:var(--faint);font-size:11px;font-weight:600;letter-spacing:.06em;pointer-events:none}
+.bb{position:absolute;border-radius:7px;background:color-mix(in srgb,var(--c) 15%,var(--panel));border-left:3px solid var(--c);padding:4px 6px;overflow:hidden;cursor:pointer;color:var(--ink);font-size:11.5px;line-height:1.3;box-shadow:0 0 0 1px var(--panel)}
+.bb b{font:600 12px var(--mono);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb b i{font-style:normal;color:var(--mute);font-weight:500}
+.bb span{display:block;color:var(--mute);font:10.5px var(--mono)}
+.bb em{font-style:normal;color:var(--mute)}
+.bb.cl{outline:2px solid var(--bad);outline-offset:-2px;background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--bad) 14%,transparent) 6px 9px)}
+.bb.cu{border-left-style:dashed}
+.ttside{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 92px);overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card h3{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 small{font-weight:450;color:var(--mute);font-size:12px}
+.addf{display:flex;gap:6px}.addf input,.addf select{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:15px}
+.pk-list{margin:8px -14px -14px;max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+.pk-row{display:grid;grid-template-columns:70px minmax(0,1fr) auto 30px;gap:8px;align-items:center;padding:7px 14px;border-top:1px solid var(--line);font-size:13px}
+.pk-row:first-child{border-top:0}
+.pk-row .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-row .n small{display:block;color:var(--mute);font-size:11.5px}
+.muted{color:var(--mute);font-size:12.5px}
+.g.mini{min-width:0;margin-top:14px}.g.mini .gh,.g.mini .gb{grid-template-columns:30px repeat(var(--days),minmax(0,1fr))}.g.mini .gh div{font-size:11px;padding-bottom:4px}.g.mini .hrs span{font-size:10px;right:4px;transform:translateY(-6px)}.g.mini .col{cursor:crosshair}
+
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:980px){.views{display:none}#ttv{grid-template-columns:minmax(0,1fr);padding:12px 12px 90px}.ttside{position:static;max-height:none}.dsc{padding:2px 12px 14px}.ttbox{padding:10px 6px 12px 0}.g{min-width:0}.gh,.gb{grid-template-columns:38px repeat(var(--days),minmax(0,1fr))}.lunch{left:38px}.bb{padding:3px 4px}.bb b{font-size:11px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -136,6 +192,7 @@ footer{max-width:1440px;margin:0 auto;padding:0 20px 40px;color:var(--faint);fon
 <header>
   <div class="top">
     <div class="brand">Course Finder<small>IIT Bombay · Spring 2026–27</small></div>
+    <nav class="views" id="views"><button data-view="courses" class="on">Courses</button><button data-view="tt">Timetable<b id="vcount" hidden></b></button></nav>
     <div class="search"><input id="q" type="search" placeholder="Search code, title, instructor or topic — e.g. CS 2, machine learning, Sinha" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
   </div>
   <div class="filters" id="filters">
@@ -165,20 +222,55 @@ footer{max-width:1440px;margin:0 auto;padding:0 20px 40px;color:var(--faint);fon
     <div class="sub"><span id="crsub">Add courses with +</span><span id="clsub"></span></div>
     <div id="alerts"></div>
     <ul class="plist" id="plist"></ul>
-    <div class="tt" id="tt"></div>
+    <div class="g mini" id="tt"></div>
     <div class="unsched" id="unsched"></div>
-    <p class="hint">Tip: click an empty spot on the timetable to find courses running at that time.</p>
+    <p class="hint">Click an empty spot to find courses at that time, or open the <a href="#" data-goto="tt">full timetable</a>.</p>
     <div class="acts">
-      <button class="btn" id="copy">Copy course list</button>
-      <button class="btn" id="share">Copy plan code</button>
-      <button class="btn" id="imp">Import code</button>
-      <button class="btn" id="clear">Clear</button>
+      <button class="btn" data-act="copy">Copy course list</button>
+      <button class="btn" data-act="share">Copy plan code</button>
+      <button class="btn" data-act="imp">Import code</button>
+      <button class="btn" data-act="clear">Clear</button>
     </div>
-    <form class="impf" id="impf" hidden><input id="impi" placeholder="Paste a plan code, e.g. CS101,MA106" autocomplete="off"><button class="btn" type="submit">Load</button></form>
+    <form class="impf" hidden><input placeholder="Paste a plan code, e.g. CS101,MA110" autocomplete="off"><button class="btn" type="submit">Load</button></form>
   </aside>
 </div>
+
+<section id="ttv">
+  <div>
+    <div class="tthead">
+      <div><h1>My timetable</h1><span class="sub muted" id="ttsum"></span></div>
+      <label class="tgl"><input type="checkbox" id="optSlots" checked> Show slot chart</label>
+    </div>
+    <div id="alerts2"></div>
+    <div class="ttbox"><div class="g" id="bigtt"></div></div>
+    <p class="hint">Click any slot on the grid to see every course running then and add it straight here. Click a block to remove it or switch division.</p>
+  </div>
+  <div class="ttside">
+    <div class="card" id="pick" hidden></div>
+    <div class="card">
+      <h3>Add a course</h3>
+      <form class="addf" id="addf"><input id="addi" list="codes" placeholder="Course code, e.g. MA 110" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Add</button></form>
+      <datalist id="codes"></datalist>
+    </div>
+    <div class="card">
+      <h3>In this timetable <small id="ttcr"></small></h3>
+      <ul class="plist" id="plist2" style="margin:0"></ul>
+      <div class="acts">
+        <button class="btn" data-act="copy">Copy list</button>
+        <button class="btn" data-act="share">Copy plan code</button>
+        <button class="btn" data-act="imp">Import</button>
+        <button class="btn" data-act="clear">Clear</button>
+      </div>
+      <form class="impf" hidden><input placeholder="Paste a plan code" autocomplete="off"><button class="btn" type="submit">Load</button></form>
+    </div>
+    <div class="card">
+      <h3>Add your own block <small>club, TA hours, unlisted course</small></h3>
+      <form class="addf" id="cusf"><input id="cusn" placeholder="Name" maxlength="20" autocomplete="off" style="flex:.8"><select id="cusg"></select><button class="btn" type="submit">Add</button></form>
+    </div>
+  </div>
+</section>
 <footer>Data from ASC running-courses listing for Spring (semester 2) 2026–27, scraped into the source spreadsheet. Slots, rooms and limits can change; always confirm on <a href="https://asc.iitb.ac.in" target="_blank" rel="noopener">ASC</a> before registering. Unofficial student tool.</footer>
-<nav class="tabs"><button class="on" id="tBrowse">Browse</button><button id="tPlan">Plan</button></nav>
+<nav class="tabs"><button class="on" data-view="courses">Courses</button><button data-view="tt" id="tPlan">Timetable</button></nav>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -201,24 +293,50 @@ function prep(){DATA.forEach((c,i)=>{
   c.s.forEach(s=>s.m=s.meets.map(([d,l,a,b])=>({d,l,a:tm(a),b:tm(b)})));
 });}
 
+/* ---------- canonical slot chart (derived from the data) ---------- */
+let SLOTS={},GROUPS={},GORDER=[];
+const grpOf=l=>/^\d+[A-Z]$/.test(l)?l.replace(/[A-Z]$/,''):l;
+function buildSlots(){
+  const cnt={};
+  DATA.forEach(c=>c.s.forEach(s=>s.m.forEach(m=>{const k=`${m.d}|${m.a}|${m.b}`;(cnt[m.l]??={})[k]=(cnt[m.l][k]||0)+1})));
+  for(const l in cnt){const [k]=Object.entries(cnt[l]).sort((x,y)=>y[1]-x[1])[0];const[d,a,b]=k.split('|');SLOTS[l]={l,d,a:+a,b:+b}}
+  for(const l in SLOTS)(GROUPS[grpOf(l)]??=[]).push(SLOTS[l]);
+  const rank=g=>/^\d+$/.test(g)?+g:g[0]==='L'?100+(g==='LX'?9:+g.slice(1)||0):200+g.charCodeAt(1);
+  GORDER=Object.keys(GROUPS).sort((x,y)=>rank(x)-rank(y));
+  GORDER.forEach(g=>GROUPS[g].sort((x,y)=>DAYS.indexOf(x.d)-DAYS.indexOf(y.d)));
+}
+const CHART=l=>/^\d+[A-Z]$/.test(l)||/^X[123]$/.test(l); // labels drawn on the background chart
+
 /* ---------- state ---------- */
-const st={q:'',dept:'',type:'',cr:'',lv:'',slot:'',minor:false,half:false,fits:false,at:null,sort:'code',open:null,shown:60};
-let plan=[]; // [{c:code, s:sectionIndex}]
+const st={q:'',dept:'',type:'',cr:'',lv:'',slot:'',minor:false,half:false,fits:false,at:null,sort:'code',open:null,desc:null,shown:60,view:'courses',pick:null,pickFit:true};
+let plan=[]; // course: {c,s}   custom block: {x:1,c:name,g:slotGroup}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- filters setup ---------- */
 function opts(sel,vals,label){vals.forEach(v=>{const o=document.createElement('option');o.value=v[0];o.textContent=label?label(v):v[0]+(v[1]!=null?`  (${v[1]})`:'');sel.appendChild(o)})}
 function counts(f){const m=new Map();DATA.forEach(c=>[].concat(f(c)).forEach(v=>{if(v!==''&&v!=null)m.set(v,(m.get(v)||0)+1)}));return m}
 const slotOrder=s=>s==='L'?100:s==='X'?101:+s;
+const gTimes=g=>(GROUPS[g]||[]).map(s=>`${s.d} ${fm(s.a)}`).join(', ');
 function setupFilters(){
-opts($('fDept'),[...counts(c=>c.d)].sort((a,b)=>a[0].localeCompare(b[0])));
-opts($('fType'),[...counts(c=>c.t)].sort((a,b)=>b[1]-a[1]));
-opts($('fCr'),[...counts(c=>c.cr)].sort((a,b)=>a[0]-b[0]),v=>`${fmtCr(v[0])} credits  (${v[1]})`);
-opts($('fLv'),[...counts(c=>c.lv)].filter(v=>v[0]).sort((a,b)=>a[0]-b[0]),v=>`${v[0]}-level  (${v[1]})`);
-opts($('fSlot'),[...counts(c=>c.slots)].sort((a,b)=>slotOrder(a[0])-slotOrder(b[0])),v=>(v[0]==='L'?'Lab slots':v[0]==='X'?'Slot X':'Slot '+v[0])+`  (${v[1]})`);
-{const o=document.createElement('option');o.value='none';o.textContent='No timing listed';$('fSlot').appendChild(o)}
-
+  opts($('fDept'),[...counts(c=>c.d)].sort((a,b)=>a[0].localeCompare(b[0])));
+  opts($('fType'),[...counts(c=>c.t)].sort((a,b)=>b[1]-a[1]));
+  opts($('fCr'),[...counts(c=>c.cr)].sort((a,b)=>a[0]-b[0]),v=>`${fmtCr(v[0])} credits  (${v[1]})`);
+  opts($('fLv'),[...counts(c=>c.lv)].filter(v=>v[0]).sort((a,b)=>a[0]-b[0]),v=>`${v[0]}-level  (${v[1]})`);
+  opts($('fSlot'),[...counts(c=>c.slots)].sort((a,b)=>slotOrder(a[0])-slotOrder(b[0])),v=>(v[0]==='L'?'Lab slots':v[0]==='X'?'Slot X':'Slot '+v[0])+`  (${v[1]})`);
+  {const o=document.createElement('option');o.value='none';o.textContent='No timing listed';$('fSlot').appendChild(o)}
+  $('codes').innerHTML=DATA.map(c=>`<option value="${esc(c.c)}">${esc(c.n)}</option>`).join('');
+  $('cusg').innerHTML=GORDER.map(g=>`<option value="${esc(g)}">${/^\d+$/.test(g)?'Slot '+g:g} — ${esc(gTimes(g))}</option>`).join('');
 }
+
+/* ---------- plan model ---------- */
+const isX=p=>!!p.x;
+const secOf=p=>isX(p)?{div:'',slot:p.g,term:'',rooms:[],ins:[],m:(GROUPS[p.g]||[]).map(s=>({...s}))}:(BY[p.c].s[p.s]||BY[p.c].s[0]);
+const crOf=p=>isX(p)?0:BY[p.c].cr;
+const nameOf=p=>isX(p)?'Custom block':BY[p.c].n;
+const inPlan=c=>plan.some(p=>!isX(p)&&p.c===c);
+const courses=()=>plan.filter(p=>!isX(p));
+const total=()=>plan.reduce((a,p)=>a+crOf(p),0);
+
 /* ---------- clash logic ---------- */
 const termOk=(a,b)=>!a||!b||a===b; // '' full sem, F first half, S second half
 function meetsClash(s1,s2){
@@ -226,13 +344,16 @@ function meetsClash(s1,s2){
   for(const x of s1.m)for(const y of s2.m)if(x.d===y.d&&x.a<y.b&&y.a<x.b)return true;
   return false;
 }
-const secOf=p=>BY[p.c].s[p.s]||BY[p.c].s[0];
-function clashWithPlan(c,exclude){
-  // returns list of plan codes this course clashes with (best section)
-  const others=plan.filter(p=>p.c!==exclude&&p.c!==c.c);
+function clashWithPlan(c){
+  const others=plan.filter(p=>p.c!==c.c);
   let best=null;
   c.s.forEach(s=>{const hits=others.filter(p=>meetsClash(s,secOf(p))).map(p=>p.c);if(!best||hits.length<best.length)best=hits});
   return best||[];
+}
+function clashSet(){
+  const s=new Set(),pairs=[];
+  for(let i=0;i<plan.length;i++)for(let j=i+1;j<plan.length;j++)if(meetsClash(secOf(plan[i]),secOf(plan[j]))){s.add(plan[i].c);s.add(plan[j].c);pairs.push([plan[i].c,plan[j].c])}
+  return{s,pairs};
 }
 
 /* ---------- search & list ---------- */
@@ -246,7 +367,7 @@ function match(c){
   if(st.minor&&!c.m)return false;
   if(st.half&&!c.half)return false;
   if(st.at&&!c.s.some(s=>s.m.some(m=>m.d===st.at.d&&m.a<st.at.t+25&&st.at.t<m.b)))return false;
-  if(st.fits&&(clashWithPlan(c).length||plan.some(p=>p.c===c.c)))return false;
+  if(st.fits&&(clashWithPlan(c).length||inPlan(c.c)))return false;
   return true;
 }
 function score(c,toks){
@@ -268,17 +389,19 @@ function compute(){
   const so={code:(a,b)=>a.c.localeCompare(b.c,undefined,{numeric:true}),name:(a,b)=>a.n.localeCompare(b.n),crd:(a,b)=>b.cr-a.cr||a.c.localeCompare(b.c),cra:(a,b)=>a.cr-b.cr||a.c.localeCompare(b.c),lim:(a,b)=>b.lim-a.lim,slot:(a,b)=>slotOrder(a.slots[0]??'999')-slotOrder(b.slots[0]??'999')||a.c.localeCompare(b.c)}[st.sort];
   results.sort((a,b)=>toks.length&&b._s!==a._s?b._s-a._s:so(a,b));
 }
-const inPlan=c=>plan.some(p=>p.c===c);
+const slotTag=c=>c.slots.length?c.slots.map(s=>s==='L'?'Lab':s==='X'?'X':'S'+s).join('/'):'—';
+const clashTag=cl=>cl.length?`<span class="t cx" title="Clashes with ${esc(cl.join(', '))}">clash ${esc(cl[0])}${cl.length>1?' +'+(cl.length-1):''}</span>`:'';
+const addBtn=c=>`<button class="add${inPlan(c.c)?' in':''}" data-add="${esc(c.c)}" title="${inPlan(c.c)?'Remove from':'Add to'} timetable" aria-label="toggle timetable">${inPlan(c.c)?'✓':'+'}</button>`;
 function rowHTML(c){
   const cl=plan.length&&!inPlan(c.c)?clashWithPlan(c):[];
-  const slot=c.slots.length?c.slots.map(s=>s==='L'?'Lab':s==='X'?'X':'S'+s).join('/'):'—';
   const sub=[c.ins.slice(0,2).join(', ')+(c.ins.length>2?` +${c.ins.length-2}`:''),c.t!=='Theory'?c.t:''].filter(Boolean).join(' · ');
   return `<div class="row${st.open===c.c?' open':''}" data-c="${esc(c.c)}">
     <span class="code">${esc(c.c)}</span>
     <span class="nm"><b>${esc(c.n)}</b><span>${esc(sub)||'&nbsp;'}</span></span>
-    <span class="tags">${cl.length?`<span class="t cx" title="Clashes with ${esc(cl.join(', '))}">clash ${esc(cl[0])}${cl.length>1?' +'+(cl.length-1):''}</span>`:''}${c.m?'<span class="t m">Minor</span>':''}${c.half?'<span class="t h">Half</span>':''}<span class="t">${slot}</span><span class="t cr">${fmtCr(c.cr)} cr</span></span>
-    <button class="add${inPlan(c.c)?' in':''}" data-add="${esc(c.c)}" title="${inPlan(c.c)?'Remove from':'Add to'} plan" aria-label="toggle plan">${inPlan(c.c)?'✓':'+'}</button>
-  </div>${st.open===c.c?detHTML(c):''}`;
+    <span class="tags">${clashTag(cl)}${c.m?'<span class="t m">Minor</span>':''}${c.half?'<span class="t h">Half</span>':''}<span class="t">${slotTag(c)}</span><span class="t cr">${fmtCr(c.cr)} cr</span></span>
+    <button class="desc${st.desc===c.c?' on':''}" data-desc="${esc(c.c)}" title="${c.desc?'Show description':'No description on ASC'}" aria-label="Description"${c.desc?'':' disabled'}>i</button>
+    ${addBtn(c)}
+  </div>${st.desc===c.c&&c.desc?`<div class="dsc"><p>${esc(c.desc)}</p></div>`:''}${st.open===c.c?detHTML(c):''}`;
 }
 function detHTML(c){
   const secs=c.s.map(s=>{
@@ -286,10 +409,9 @@ function detHTML(c){
     return `<tr><td>${s.div?esc(s.div==='M'?'M (minor)':s.div):'Main'}</td><td>${s.slot?esc(s.slot==='L'?'Lab':s.slot):'—'}${s.term?` · ${s.term==='F'?'1st half':'2nd half'}`:''}</td><td>${esc(times)}</td><td>${esc(s.rooms.join(', ')||'—')}</td><td>${s.lim||'—'}</td><td>${esc(s.ins.join(', '))}</td></tr>`}).join('');
   const ltp=[c.L&&`L ${c.L}`,c.T&&`T ${c.T}`,c.P&&`P ${c.P}`].filter(Boolean).join(' · ');
   return `<div class="det">
-    <div class="kv"><span><b>${fmtCr(c.cr)}</b> credits</span>${ltp?`<span>${ltp}</span>`:''}<span>${esc(c.t)}</span><span>${esc(c.dd)}</span>${c.half?'<span>Half semester</span>':''}${c.upd?`<span>Syllabus updated ${c.upd.slice(0,4)}</span>`:''}</div>
-    ${c.desc?`<p>${esc(c.desc)}</p>`:'<p style="color:var(--mute)">No description on ASC.</p>'}
+    <div class="kv"><span><b>${fmtCr(c.cr)}</b> credits</span>${ltp?`<span>${ltp}</span>`:''}<span>${esc(c.t)}</span><span>${esc(c.dd)}</span>${c.half?'<span>Half semester</span>':''}${c.upd?`<span>Syllabus updated ${c.upd.slice(0,4)}</span>`:''}${c.desc&&st.desc!==c.c?`<button class="dbtn" data-desc="${esc(c.c)}">Description</button>`:''}</div>
     <div style="overflow-x:auto"><table class="secs"><tr><th>Division</th><th>Slot</th><th>Timing</th><th>Room</th><th>Limit</th><th>Instructor</th></tr>${secs}</table></div>
-    <div class="links">${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener">Open on ASC ↗</a>`:''}<a href="#" data-sim="${esc(c.c)}">Same slot</a><a href="#" data-prof="${esc(c.ins[0]||'')}">More by ${esc((c.ins[0]||'').split(' ')[0])}</a></div>
+    <div class="links">${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener">Open on ASC ↗</a>`:''}<a href="#" data-sim="${esc(c.c)}">Same slot</a>${c.ins[0]?`<a href="#" data-prof="${esc(c.ins[0])}">More by ${esc(c.ins[0].split(' ')[0])}</a>`:''}</div>
     ${c.refs?`<details><summary>Texts & references</summary><div>${esc(c.refs)}</div></details>`:''}
   </div>`;
 }
@@ -302,117 +424,186 @@ function renderList(){
 }
 function refresh(keepShown){if(!keepShown)st.shown=60;compute();renderList();syncFilterUI()}
 
-/* ---------- plan ---------- */
-function colorOf(code){const i=plan.findIndex(p=>p.c===code);return PALETTE[(i<0?0:i)%PALETTE.length]}
+/* ---------- plan actions ---------- */
+const PCOL=i=>PALETTE[i%PALETTE.length];
 function togglePlan(code){
-  const i=plan.findIndex(p=>p.c===code);
+  const i=plan.findIndex(p=>!isX(p)&&p.c===code);
   if(i>=0){plan.splice(i,1);toast(`Removed ${code}`)}
   else{
     const c=BY[code];
-    // pick the section that clashes least (prefer main division)
     let best=0,bestN=1e9;c.s.forEach((s,si)=>{const n=plan.filter(p=>meetsClash(s,secOf(p))).length*10+(s.div?1:0);if(n<bestN){bestN=n;best=si}});
     plan.push({c:code,s:best});
     const cl=plan.filter(p=>p.c!==code&&meetsClash(c.s[best],secOf(p))).map(p=>p.c);
-    toast(cl.length?`Added ${code} — clashes with ${cl.join(', ')}`:`Added ${code}`);
+    toast(cl.length?`Added ${code} — clashes with ${cl.join(', ')}`:`Added ${code}${c.s[best].m.length?'':' (no timing listed)'}`);
   }
-  save();renderPlan();refresh(true);
+  changed();
 }
+function removeItem(key){const i=plan.findIndex(p=>p.c===key);if(i>=0){plan.splice(i,1);toast(`Removed ${key}`);changed()}}
+function changed(){save();renderPlan();refresh(true);renderPick()}
 function save(){store.set('cf-plan-spring',plan)}
 function parseCode(str){return String(str||'').toUpperCase().split(/[\s,;]+/).map(x=>{const[k,s]=x.split('.');const c=k&&DATA.find(d=>d.k===k.toLowerCase());return c&&{c:c.c,s:Math.min(+s||0,c.s.length-1)}}).filter(Boolean)}
-function load(){plan=(store.get('cf-plan-spring')||[]).filter(x=>x&&BY[x.c])}
-function clashSet(){
-  const s=new Set(),pairs=[];
-  for(let i=0;i<plan.length;i++)for(let j=i+1;j<plan.length;j++)if(meetsClash(secOf(plan[i]),secOf(plan[j]))){s.add(plan[i].c);s.add(plan[j].c);pairs.push([plan[i].c,plan[j].c])}
-  return{s,pairs};
+function load(){plan=(store.get('cf-plan-spring')||[]).filter(x=>x&&(x.x?GROUPS[x.g]:BY[x.c]))}
+
+/* ---------- rendering the plan ---------- */
+function planListHTML(cl){
+  if(!plan.length)return '<li class="pempty" style="display:block;border:0">Nothing yet. Add courses with + or click a slot on the timetable.</li>';
+  return plan.map((p,i)=>{
+    const c=isX(p)?null:BY[p.c];
+    const ctl=isX(p)?`<span class="t">${/^\d+$/.test(p.g)?'Slot '+esc(p.g):esc(p.g)}</span>`:c.s.length>1?`<select data-sec="${esc(c.c)}" title="Division">${c.s.map((s,si)=>`<option value="${si}"${si===p.s?' selected':''}>${s.div||'Main'}${s.slot?' · '+s.slot:''}</option>`).join('')}</select>`:`<span class="t">${fmtCr(c.cr)} cr</span>`;
+    return `<li class="${cl.has(p.c)?'clash':''}"><span class="dot" style="background:${PCOL(i)}${isX(p)?';opacity:.5':''}"></span><span class="code">${esc(isX(p)?'—':c.c)}</span><span class="n" title="${esc(isX(p)?p.c:c.n)}">${esc(isX(p)?p.c:c.n)}</span>${ctl}<button class="x" data-rm="${esc(p.c)}" aria-label="Remove">×</button></li>`}).join('');
 }
 function renderPlan(){
-  const total=plan.reduce((a,p)=>a+BY[p.c].cr,0);
-  $('cr').innerHTML=`${fmtCr(total)}<small>credits</small>`;
-  $('crbar').style.width=Math.min(100,total/60*100)+'%';
-  $('crsub').textContent=plan.length?`${plan.length} course${plan.length>1?'s':''}`:'Add courses with +';
-  $('tPlan').textContent=plan.length?`Plan · ${plan.length} · ${fmtCr(total)} cr`:'Plan';
+  const T=total(),n=courses().length;
   const {s:cl,pairs}=clashSet();
-  $('clsub').textContent=plan.length?(pairs.length?'':'No clashes ✓'):'';
-  $('clsub').style.color='var(--ok)';
-  $('alerts').innerHTML=pairs.length?`<div class="alert"><b>${pairs.length} clash${pairs.length>1?'es':''}:</b> ${pairs.map(p=>p.join(' × ')).join(', ')}</div>`:'';
-  $('plist').innerHTML=plan.length?plan.map((p,i)=>{const c=BY[p.c];return `<li class="${cl.has(p.c)?'clash':''}"><span class="dot" style="background:${PALETTE[i%PALETTE.length]}"></span><span class="code">${esc(c.c)}</span><span class="n" title="${esc(c.n)}">${esc(c.n)}</span>${c.s.length>1?`<select data-sec="${esc(c.c)}" title="Division">${c.s.map((s,si)=>`<option value="${si}"${si===p.s?' selected':''}>${s.div||'Main'}${s.slot?' · '+s.slot:''}</option>`).join('')}</select>`:`<span class="t">${fmtCr(c.cr)} cr</span>`}<button class="x" data-rm="${esc(c.c)}" aria-label="Remove">×</button></li>`}).join(''):'<li class="pempty" style="display:block;border:0">Nothing yet. Add courses from the list to see your week, credits and clashes.</li>';
-  renderTT(cl);
-  const un=plan.filter(p=>!secOf(p).m.length).map(p=>p.c);
+  $('cr').innerHTML=`${fmtCr(T)}<small>credits</small>`;
+  $('crbar').style.width=Math.min(100,T/60*100)+'%';
+  $('crsub').textContent=n?`${n} course${n>1?'s':''}`:'Add courses with +';
+  $('tPlan').textContent=n?`Timetable · ${n} · ${fmtCr(T)} cr`:'Timetable';
+  $('vcount').hidden=!n;$('vcount').textContent=n;
+  $('clsub').textContent=n?(pairs.length?'':'No clashes ✓'):'';$('clsub').style.color='var(--ok)';
+  const al=pairs.length?`<div class="alert"><b>${pairs.length} clash${pairs.length>1?'es':''}:</b> ${esc(pairs.map(p=>p.join(' × ')).join(', '))}</div>`:'';
+  $('alerts').innerHTML=al;$('alerts2').innerHTML=al?al.replace('class="alert"','class="alert" style="margin:0 0 10px"'):'';
+  const lh=planListHTML(cl);$('plist').innerHTML=lh;$('plist2').innerHTML=lh;
+  $('ttcr').textContent=n?`${n} course${n>1?'s':''} · ${fmtCr(T)} credits`:'';
+  $('ttsum').textContent=n?`${fmtCr(T)} credits · ${n} course${n>1?'s':''} · ${pairs.length?pairs.length+' clash'+(pairs.length>1?'es':''):'no clashes'}`:'Spring 2026–27 · empty so far';
+  drawGrid($('tt'),{px:.62,cl});
+  drawGrid($('bigtt'),{px:1.05,cl,big:true});
+  const un=courses().filter(p=>!secOf(p).m.length).map(p=>p.c);
   $('unsched').textContent=un.length?`No timing listed: ${un.join(', ')}`:'';
 }
-function renderTT(cl){
-  const blocks=[];plan.forEach((p,i)=>secOf(p).m.forEach(m=>blocks.push({...m,c:p.c,col:PALETTE[i%PALETTE.length],term:secOf(p).term})));
+function blockKind(c,l){if(!c)return 'Custom';if(l[0]==='L'||c.t==='Lab')return 'Lab';if(l[0]==='X')return 'Tutorial';return c.t==='Theory'?'Lecture':c.t}
+function drawGrid(el,{px,cl,big}){
+  const blocks=[];
+  plan.forEach((p,i)=>{const s=secOf(p);s.m.forEach(m=>blocks.push({...m,key:p.c,x:isX(p),col:PCOL(i),term:s.term}))});
   const hasSat=blocks.some(b=>b.d==='Sat');const days=hasSat?DAYS:DAYS.slice(0,5);
-  let lo=8*60+30,hi=17*60+30;blocks.forEach(b=>{lo=Math.min(lo,b.a);hi=Math.max(hi,b.b)});
+  let lo=8*60,hi=big?18*60:17*60+30;blocks.forEach(b=>{lo=Math.min(lo,b.a);hi=Math.max(hi,b.b)});
+  if(!big&&!blocks.length){lo=8*60+30}
   lo=Math.floor(lo/60)*60;hi=Math.ceil(hi/60)*60;
-  const PX=0.62,H=(hi-lo)*PX;
-  const tt=$('tt');tt.style.setProperty('--days',days.length);tt.style.setProperty('--hh',60*PX+'px');
-  let h=`<div></div>${days.map(d=>`<div class="hd">${d}</div>`).join('')}<div class="hrs" style="height:${H}px">`;
-  for(let t=lo;t<hi;t+=60)h+=`<span style="top:${(t-lo)*PX}px">${t/60}</span>`;
+  const H=(hi-lo)*px;
+  el.style.setProperty('--days',days.length);
+  let h=`<div class="gh"><div></div>${days.map(d=>`<div>${d}</div>`).join('')}</div>`;
+  h+=`<div class="gb" style="--hh:${60*px}px"><div class="hrs" style="height:${H}px">`;
+  for(let t=lo;t<hi;t+=60)h+=`<span style="top:${(t-lo)*px}px">${big?fm(t):t/60}</span>`;
   h+='</div>';
+  const showChart=big&&$('optSlots').checked;
   days.forEach(d=>{
     h+=`<div class="col" data-day="${d}" style="height:${H}px">`;
+    if(showChart)for(const l in SLOTS){const s=SLOTS[l];if(s.d!==d||!CHART(l))continue;const pk=st.pick&&st.pick.d===d&&s.a<=st.pick.t&&st.pick.t<s.b;h+=`<div class="sl${pk?' pk':''}" style="top:${(s.a-lo)*px+1}px;height:${(s.b-s.a)*px-3}px">${l}</div>`}
     const bs=blocks.filter(b=>b.d===d);
     bs.forEach(b=>{
-      // split width when two blocks overlap in time
       const ov=bs.filter(o=>o!==b&&o.a<b.b&&b.a<o.b);
-      const idx=ov.length?[b,...ov].sort((x,y)=>x.c.localeCompare(y.c)).indexOf(b):0;const n=ov.length+1;
-      const w=100/n;
-      h+=`<div class="blk${cl.has(b.c)&&ov.some(o=>termOk(o.term,b.term))?' cl':''}${b.term?' half':''}" data-c="${esc(b.c)}" title="${esc(b.c+' '+BY[b.c].n)}\n${b.d} ${fm(b.a)}–${fm(b.b)}${b.term?' · '+(b.term==='F'?'1st':'2nd')+' half':''}" style="top:${(b.a-lo)*PX}px;height:${(b.b-b.a)*PX-1}px;background:${b.col};left:calc(${idx*w}% + 2px);right:auto;width:calc(${w}% - 4px)">${esc(b.c)}${(b.b-b.a)*PX>28?`<small>${esc(b.l)}${b.term?' · '+(b.term==='F'?'H1':'H2'):''}</small>`:''}</div>`;
+      const idx=ov.length?[b,...ov].sort((x,y)=>x.key.localeCompare(y.key)).indexOf(b):0,w=100/(ov.length+1);
+      const bad=cl.has(b.key)&&ov.some(o=>termOk(o.term,b.term));
+      const c=b.x?null:BY[b.key],hh=(b.b-b.a)*px;
+      const pos=`top:${(b.a-lo)*px+1}px;height:${hh-2}px;left:calc(${idx*w}% + 2px);width:calc(${w}% - 4px)`;
+      const tip=`${b.key}${c?' '+c.n:''}\n${b.d} ${fm(b.a)}–${fm(b.b)}${b.term?' · '+(b.term==='F'?'1st':'2nd')+' half':''}`;
+      if(big)h+=`<div class="bb${bad?' cl':''}${b.x?' cu':''}" data-blk="${esc(b.key)}" title="${esc(tip)}" style="${pos};--c:${b.col}"><b>${esc(b.key)} <i>| ${esc(b.l)}</i></b>${hh>34?`<span>${fm(b.a)}–${fm(b.b)}${b.term?' · '+(b.term==='F'?'H1':'H2'):''}</span>`:''}${hh>52?`<em>${blockKind(c,b.l)}</em>`:''}</div>`;
+      else h+=`<div class="blk${bad?' cl':''}" data-c="${esc(b.key)}" data-x="${b.x?1:''}" title="${esc(tip)}" style="${pos};background:${b.col}${b.x?';opacity:.6':''}">${esc(b.key)}${hh>28?`<small>${esc(b.l)}${b.term?' · '+(b.term==='F'?'H1':'H2'):''}</small>`:''}</div>`;
     });
-    if(st.at&&st.at.d===d)h+=`<div class="cursor" style="top:${(st.at.t-lo)*PX}px"></div>`;
+    if(!big&&st.at&&st.at.d===d)h+=`<div class="cursor" style="top:${(st.at.t-lo)*px}px"></div>`;
     h+='</div>';
   });
-  tt.innerHTML=h;tt.dataset.lo=lo;tt.dataset.px=PX;
+  if(big&&lo<=750&&hi>=840)h+=`<div class="lunch" style="top:${(750-lo)*px}px;height:${90*px}px">LUNCH</div>`;
+  h+='</div>';
+  el.innerHTML=h;el.dataset.lo=lo;el.dataset.px=px;
+  el.className=big?'g':'g mini';
+}
+const timeAt=(el,col,y)=>{const r=col.getBoundingClientRect();return Math.max(0,Math.round((+el.dataset.lo+(y-r.top)/+el.dataset.px)/5)*5)};
+
+/* ---------- slot picker (timetable view) ---------- */
+function renderPick(){
+  const P=$('pick');
+  if(!st.pick){P.hidden=true;return}
+  const {d,t}=st.pick;
+  const labs=Object.values(SLOTS).filter(s=>s.d===d&&s.a<=t&&t<s.b).sort((x,y)=>CHART(y.l)-CHART(x.l));
+  const main=labs[0];
+  const lo=main?main.a:t,hi=main?main.b:t+30;
+  let list=DATA.filter(c=>c.s.some(s=>s.m.some(m=>m.d===d&&m.a<hi&&lo<m.b)));
+  const all=list.length;
+  if(st.pickFit)list=list.filter(c=>!inPlan(c.c)&&!clashWithPlan(c).length);
+  list.sort((a,b)=>a.c.localeCompare(b.c,undefined,{numeric:true}));
+  P.hidden=false;
+  P.innerHTML=`<h3><span>${d} ${main?`${fm(main.a)}–${fm(main.b)} · Slot ${esc(labs.map(s=>s.l).join(' / '))}`:fm(t)}</span><button class="x" id="pkx" aria-label="Close">×</button></h3>
+    <div class="muted" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${list.length} of ${all} course${all===1?'':'s'} at this time</span><label class="tgl"><input type="checkbox" id="pkfit"${st.pickFit?' checked':''}> Only ones that fit</label></div>
+    <div class="pk-list">${list.length?list.slice(0,150).map(c=>`<div class="pk-row"><span class="code">${esc(c.c)}</span><span class="n" title="${esc(c.n)}">${esc(c.n)}<small>${esc(c.ins[0]||'')}</small></span><span class="tags">${clashTag(inPlan(c.c)?[]:clashWithPlan(c))}<span class="t cr">${fmtCr(c.cr)} cr</span></span>${addBtn(c)}</div>`).join(''):`<div class="empty" style="padding:20px">${all?'Everything here clashes with your timetable.':'No courses run at this time.'}</div>`}</div>`;
+  $('pkx').onclick=()=>{st.pick=null;renderPick();renderPlan()};
+  $('pkfit').onchange=e=>{st.pickFit=e.target.checked;renderPick()};
 }
 
-/* ---------- export ---------- */
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+/* ---------- export / import ---------- */
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2400)}
 async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?msg:'Copy blocked by the browser')}}
-const planCode=()=>plan.map(p=>p.c.replace(/\s/g,'')+(p.s?'.'+p.s:'')).join(',');
-$('share').onclick=()=>plan.length?copy(planCode(),'Plan code copied — paste it into Import on any device'):toast('Plan is empty');
-$('copy').onclick=()=>plan.length?copy(plan.map(p=>{const c=BY[p.c],s=secOf(p);return `${c.c}${s.div?' ('+s.div+')':''} — ${c.n} — ${fmtCr(c.cr)} cr${s.slot?' — Slot '+s.slot:''}`}).join('\n')+`\nTotal: ${fmtCr(plan.reduce((a,p)=>a+BY[p.c].cr,0))} credits`,'Course list copied'):toast('Plan is empty');
-$('imp').onclick=()=>{$('impf').hidden=!$('impf').hidden;if(!$('impf').hidden)$('impi').focus()};
-$('impf').onsubmit=e=>{e.preventDefault();const p=parseCode($('impi').value);if(!p.length)return toast('No valid courses in that code');p.forEach(x=>{if(!inPlan(x.c))plan.push(x)});save();renderPlan();refresh(true);$('impf').hidden=true;$('impi').value='';toast(`Imported ${p.length} course${p.length>1?'s':''}`)};
-let clearArm=0;$('clear').onclick=()=>{if(!plan.length)return;if(Date.now()-clearArm<3000){plan=[];save();renderPlan();refresh(true);$('clear').textContent='Clear';clearArm=0;toast('Plan cleared')}else{clearArm=Date.now();$('clear').textContent='Tap again to clear';setTimeout(()=>$('clear').textContent='Clear',3000)}};
+const planCode=()=>courses().map(p=>p.c.replace(/\s/g,'')+(p.s?'.'+p.s:'')).join(',');
+let clearArm=0;
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-goto]');if(g){e.preventDefault();setView(g.dataset.goto);return}
+  const v=e.target.closest('[data-view]');if(v){setView(v.dataset.view);return}
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const act=a.dataset.act;
+  if(act==='share')courses().length?copy(planCode(),'Plan code copied — paste it into Import on any device'):toast('No courses yet');
+  if(act==='copy')plan.length?copy(plan.map(p=>{if(isX(p))return `${p.c} — Slot ${p.g}`;const c=BY[p.c],s=secOf(p);return `${c.c}${s.div?' ('+s.div+')':''} — ${c.n} — ${fmtCr(c.cr)} cr${s.slot?' — Slot '+s.slot:''}`}).join('\n')+`\nTotal: ${fmtCr(total())} credits`,'List copied'):toast('Timetable is empty');
+  if(act==='imp'){const f=a.closest('aside,.card').querySelector('.impf');f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input').focus()}
+  if(act==='clear'){if(!plan.length)return;if(Date.now()-clearArm<3000){plan=[];clearArm=0;document.querySelectorAll('[data-act=clear]').forEach(b=>b.textContent='Clear');changed();toast('Timetable cleared')}else{clearArm=Date.now();a.textContent='Tap again to clear';setTimeout(()=>a.textContent='Clear',3000)}}
+});
+document.querySelectorAll('.impf').forEach(f=>f.onsubmit=e=>{e.preventDefault();const inp=f.querySelector('input');const p=parseCode(inp.value);if(!p.length)return toast('No valid courses in that code');let n=0;p.forEach(x=>{if(!inPlan(x.c)){plan.push(x);n++}});f.hidden=true;inp.value='';changed();toast(`Imported ${n} course${n===1?'':'s'}`)});
+$('addf').onsubmit=e=>{e.preventDefault();const v=$('addi').value.trim();if(!v)return;const k=v.replace(/\s+/g,'').toLowerCase();const c=DATA.find(d=>d.k===k)||DATA.find(d=>d.k.startsWith(k)&&k.length>=4);if(!c)return toast(`${v} isn't running this semester`);if(inPlan(c.c))return toast(`${c.c} is already in your timetable`);togglePlan(c.c);$('addi').value=''};
+$('cusf').onsubmit=e=>{e.preventDefault();let n=$('cusn').value.trim()||'Block';while(plan.some(p=>p.c===n)||BY[n])n+='′';plan.push({x:1,c:n,g:$('cusg').value});$('cusn').value='';changed();toast(`Added ${n}`)};
+$('optSlots').onchange=()=>{store.set('cf-chart',$('optSlots').checked);renderPlan()};
 
 /* ---------- events ---------- */
 let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value;st.open=null;refresh()},90)};
-document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='SELECT'){e.preventDefault();$('q').focus()}if(e.key==='Escape'&&document.activeElement===$('q')){$('q').value='';st.q='';refresh()}});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();setView('courses');$('q').focus()}if(e.key==='Escape'&&document.activeElement===$('q')){$('q').value='';st.q='';refresh()}});
 [['fDept','dept'],['fType','type'],['fCr','cr'],['fLv','lv'],['fSlot','slot']].forEach(([id,k])=>$(id).onchange=e=>{st[k]=e.target.value;refresh()});
 $('sort').onchange=e=>{st.sort=e.target.value;refresh()};
-[['fMinor','minor'],['fHalf','half'],['fFits','fits']].forEach(([id,k])=>$(id).onclick=()=>{st[k]=!st[k];if(k==='fits'&&st.fits&&!plan.length)toast('Add courses to your plan first');refresh()});
+[['fMinor','minor'],['fHalf','half'],['fFits','fits']].forEach(([id,k])=>$(id).onclick=()=>{st[k]=!st[k];if(k==='fits'&&st.fits&&!plan.length)toast('Add courses to your timetable first');refresh()});
 $('fAt').onclick=()=>{st.at=null;refresh();renderPlan()};
 function syncFilterUI(){
   [['fDept','dept'],['fType','type'],['fCr','cr'],['fLv','lv'],['fSlot','slot']].forEach(([id,k])=>{$(id).value=st[k];$(id).classList.toggle('on',!!st[k])});
   [['fMinor','minor'],['fHalf','half'],['fFits','fits']].forEach(([id,k])=>$(id).classList.toggle('on',st[k]));
   $('fAt').hidden=!st.at;if(st.at)$('fAt').innerHTML=`${st.at.d} ${fm(st.at.t)} <span>×</span>`;$('fAt').classList.toggle('on',!!st.at);
 }
-function resetAll(){Object.assign(st,{q:'',dept:'',type:'',cr:'',lv:'',slot:'',minor:false,half:false,fits:false,at:null,open:null});$('q').value='';refresh();renderPlan()}
+function resetFilters(){Object.assign(st,{q:'',dept:'',type:'',cr:'',lv:'',slot:'',minor:false,half:false,fits:false,at:null});$('q').value=''}
+function resetAll(){resetFilters();st.open=null;st.desc=null;refresh();renderPlan()}
 $('reset').onclick=resetAll;
+function onAddClick(e){const a=e.target.closest('[data-add]');if(a){e.stopPropagation();togglePlan(a.dataset.add);return true}return false}
 $('list').addEventListener('click',e=>{
-  const a=e.target.closest('[data-add]');if(a){e.stopPropagation();togglePlan(a.dataset.add);return}
+  if(onAddClick(e))return;
+  const ds=e.target.closest('[data-desc]');if(ds){e.stopPropagation();st.desc=st.desc===ds.dataset.desc?null:ds.dataset.desc;renderList();return}
   const sim=e.target.closest('[data-sim]');if(sim){e.preventDefault();const c=BY[sim.dataset.sim];resetFilters();st.slot=c.slots[0]||'';st.open=null;refresh();window.scrollTo({top:0});return}
   const pr=e.target.closest('[data-prof]');if(pr){e.preventDefault();resetFilters();st.q=pr.dataset.prof;$('q').value=st.q;st.open=null;refresh();window.scrollTo({top:0});return}
-  if(e.target.closest('.det'))return;
+  if(e.target.closest('.det,.dsc'))return;
   const r=e.target.closest('.row');if(r){st.open=st.open===r.dataset.c?null:r.dataset.c;renderList()}
 });
-function resetFilters(){Object.assign(st,{q:'',dept:'',type:'',cr:'',lv:'',slot:'',minor:false,half:false,fits:false,at:null});$('q').value=''}
+function onPlanListClick(e){const rm=e.target.closest('[data-rm]');if(rm){removeItem(rm.dataset.rm);return true}return false}
+function onSecChange(e){const s=e.target.closest('[data-sec]');if(s){const p=plan.find(p=>!isX(p)&&p.c===s.dataset.sec);p.s=+s.value;changed()}}
 $('plan').addEventListener('click',e=>{
-  const rm=e.target.closest('[data-rm]');if(rm){togglePlan(rm.dataset.rm);return}
-  const b=e.target.closest('.blk');if(b){openCourse(b.dataset.c);return}
+  if(onPlanListClick(e))return;
+  const b=e.target.closest('.blk');if(b){if(b.dataset.x)setView('tt');else openCourse(b.dataset.c);return}
   const col=e.target.closest('.col');if(col){
-    const r=col.getBoundingClientRect(),tt=$('tt');const t=Math.round((+tt.dataset.lo+(e.clientY-r.top)/+tt.dataset.px)/5)*5;
-    resetFilters();st.at={d:col.dataset.day,t};st.fits=plan.length>0;st.open=null;refresh();renderPlan();if(innerWidth<=980)setView('browse');window.scrollTo({top:0});
-    toast(`Courses running ${col.dataset.day} ${fm(t)}${st.fits?' that fit your plan':''}`);
+    const t=timeAt($('tt'),col,e.clientY);
+    resetFilters();st.at={d:col.dataset.day,t};st.fits=plan.length>0;st.open=null;refresh();renderPlan();window.scrollTo({top:0});
+    toast(`Courses running ${col.dataset.day} ${fm(t)}${st.fits?' that fit your timetable':''}`);
   }
 });
-$('plan').addEventListener('change',e=>{const s=e.target.closest('[data-sec]');if(s){const p=plan.find(p=>p.c===s.dataset.sec);p.s=+s.value;save();renderPlan();refresh(true)}});
-function openCourse(code){resetFilters();st.q=code;$('q').value=code;st.open=code;refresh();if(innerWidth<=980)setView('browse');window.scrollTo({top:0})}
-function setView(v){document.body.classList.toggle('planview',v==='plan');$('tBrowse').classList.toggle('on',v!=='plan');$('tPlan').classList.toggle('on',v==='plan');window.scrollTo({top:0})}
-$('tBrowse').onclick=()=>setView('browse');$('tPlan').onclick=()=>setView('plan');
+$('plan').addEventListener('change',onSecChange);
+$('ttv').addEventListener('change',onSecChange);
+$('ttv').addEventListener('click',e=>{
+  if(onAddClick(e))return;
+  if(onPlanListClick(e))return;
+  const b=e.target.closest('.bb');if(b){const k=b.dataset.blk;const p=plan.find(p=>p.c===k);if(!p)return;
+    if(isX(p)){removeItem(k);return}
+    const c=BY[k];
+    if(c.s.length>1){const ns=(p.s+1)%c.s.length;p.s=ns;changed();toast(`${k}: switched to ${c.s[ns].div||'Main'} division`)}
+    else{const el=document.querySelector(`#plist2 [data-rm="${CSS.escape(k)}"]`);el&&el.closest('li').scrollIntoView({block:'nearest'});toast(`${k} — remove it with × in the list`)}
+    return}
+  const col=e.target.closest('#bigtt .col');if(col){st.pick={d:col.dataset.day,t:timeAt($('bigtt'),col,e.clientY)};renderPlan();renderPick();if(innerWidth<=980)$('pick').scrollIntoView({behavior:'smooth',block:'start'})}
+});
+function openCourse(code){resetFilters();st.q=code;$('q').value=code;st.open=code;setView('courses');refresh()}
+function setView(v){st.view=v;document.body.classList.toggle('v-tt',v==='tt');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));window.scrollTo({top:0});if(v==='tt')renderPlan()}
 
-fetch('courses.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DATA=d;prep();setupFilters();load();renderPlan();refresh()}).catch(()=>{$('list').innerHTML='<div class="empty">Could not load the course catalogue. Reload the page.</div>'});
+{const c=store.get('cf-chart');if(c===false)$('optSlots').checked=false}
+fetch('courses.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DATA=d;prep();buildSlots();setupFilters();load();renderPlan();refresh()}).catch(err=>{console.error(err);$('list').innerHTML='<div class="empty">Could not load the course catalogue. Reload the page.</div>'});
+
 </script>
 </body>
 </html>

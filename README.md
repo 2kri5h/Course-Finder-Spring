@@ -9,7 +9,11 @@ A minimal course finder and timetable planner for the IIT Bombay Spring semester
 - Search by course code, title, instructor or syllabus topic (`/` focuses search)
 - Filter by department, type, credits, level, slot, Minor (M) divisions and half-semester
 - Course details: description, L-T-P, every division with timings, room, seat limit, instructor, ASC link
-- My plan: credit total, weekly timetable, clash detection from actual meeting times (half-semester aware)
+- Description button on every course to read just the description
+- Timetable tab: full week grid with the IITB slot chart (1A–12C, X1–X3) and lunch band
+- Click any slot on the grid to see every course running then and add it directly
+- Add courses by code, add your own blocks (clubs, TA hours, unlisted courses) by slot
+- Clash detection from actual meeting times (half-semester aware), credit total
 - Clash tags in the list and a "Fits my plan" filter
 - Click an empty spot on the timetable to find courses running at that time
 - Plan saved in the browser; copy/import a plan code to move it between devices
