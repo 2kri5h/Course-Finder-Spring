@@ -1,0 +1,19 @@
+import { Helmet } from 'react-helmet-async'
+
+import { SettingsContainer } from 'components/Settings'
+import { PageContainer } from 'components/shared'
+
+const Settings = () => {
+  return (
+    <PageContainer>
+      <Helmet>
+        <title>Settings - Course Finder</title>
+        <meta name="description" content="User's settings" />
+      </Helmet>
+
+      <SettingsContainer />
+    </PageContainer>
+  )
+}
+
+export default Settings
