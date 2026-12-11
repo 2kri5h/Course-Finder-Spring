@@ -35,10 +35,34 @@ const ContainerBase = css`
 `
 
 const StyledNavLink = styled(NavLink)`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  align-items: center;
+  justify-content: center;
   color: ${({ theme }) => theme.textColorInactive};
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  @media ${device.max.md} {
+    &,
+    &:hover {
+      text-decoration: none !important;
+    }
+  }
+
+  @media ${device.max.md} {
+    &.active {
+      color: ${({ theme }) => theme.primary};
+    }
+
+    &.active > div {
+      background: ${({ theme }) => theme.headerNumber};
+    }
+  }
 
   &:hover,
   &.active {
@@ -47,6 +71,11 @@ const StyledNavLink = styled(NavLink)`
 
   @media ${device.min.md} {
     ${ContainerBase}
+
+    flex: none;
+    flex-direction: row;
+    gap: 0;
+    justify-content: flex-start;
 
     &:hover {
       text-decoration: underline;
@@ -64,18 +93,30 @@ const StyledNavLink = styled(NavLink)`
 `
 
 const IconContainer = styled.div`
-  display: inline;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 1.875rem;
+  border-radius: 999px;
+  transition: background 150ms;
 
   @media ${device.min.md} {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 2.25rem;
+    height: auto;
+    border-radius: 0;
   }
 `
 
 const Title = styled.h4`
-  display: none;
+  display: block;
+  margin: 0;
+  color: inherit;
+  font-weight: 500;
+  font-size: 0.6875rem;
 
   @media ${device.min.md} {
     display: flex;

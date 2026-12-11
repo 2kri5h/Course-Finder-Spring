@@ -905,6 +905,31 @@ const TimetableContainer = () => {
         )}
       </Spin>
 
+      {typeof window !== 'undefined' && window.innerWidth < 1200 && (
+        <MobileSummary>
+          <div className="head">
+            <h3>My courses</h3>
+            <span>
+              {courseTimetableList.length} course{courseTimetableList.length === 1 ? '' : 's'} ·{' '}
+              {Object.values(coursedata).reduce((acc, course) => acc + (course?.credits || 0), 0)} credits
+            </span>
+          </div>
+          {!loading &&
+            warnings.map((warning) => (
+              <Alert key={warning} message={warning} type="warning" showIcon style={{ marginBottom: '0.5rem', borderRadius: 8 }} />
+            ))}
+          {!loading && !courseTimetableList.length && (
+            <p className="empty">Nothing yet — add courses from the Courses tab, or tap an empty slot on the grid.</p>
+          )}
+          <div className="list">
+            {!loading &&
+              courseTimetableList.map(({ id, course }) => (
+                <TimetableAsideItem key={id} course={coursedata[course]} handleRemove={removeFromTimetable(id)} loading={loading} />
+              ))}
+          </div>
+        </MobileSummary>
+      )}
+
       <Aside title="My courses" loading={loading}>
         <CoursesListInfo>
           Total credits:{' '}
@@ -1550,6 +1575,7 @@ const WeekView = ({
 }) => {
   // --- REFACTORED LOGIC ---
   // 1. Get the Monday of the current week. 'isoWeek' is standard and not locale-dependent.
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 992
   const startOfWeek = currentDate.clone().startOf('isoWeek')
 
   // 2. Create an array of the 7 moment objects for the week. This is now the single source of truth.
@@ -1597,15 +1623,19 @@ const WeekView = ({
       }
     })
 
-    // Add all course events (they have priority)
+    // Add all course events (they have priority); overlapping ones sit side by side
     courseEvents.forEach((event) => {
+      const group = courseEvents
+        .filter((o) => o === event || eventsOverlap(o, event))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)))
       processedEvents.push({
         ...event,
         displayStartRow: event.startRow,
         displayTop: event.startRow * ROW_HEIGHT,
         displayHeight: (event.endRow - event.startRow) * ROW_HEIGHT,
-        stackPosition: 0,
-        totalInStack: 1,
+        stackPosition: group.indexOf(event),
+        totalInStack: group.length,
+        clash: group.some((o) => o !== event && o.courseCode !== event.courseCode),
         zIndex: 10,
       })
     })
@@ -1642,7 +1672,7 @@ const WeekView = ({
           <WeekHeader>
             <div /> {/* Empty cell for time column */}
             {/* 3. Map over the generated `daysOfWeek` array. */}
-            {daysOfWeek.map((day) => (
+            {daysOfWeek.filter((_, i) => !narrow || i < 5).map((day) => (
               <WeekDayHeader key={day.format('YYYY-MM-DD')}>
                 {/* Get the date number and day name directly from the moment object. */}
                 <DayNumber>{day.format('D')}</DayNumber>
@@ -1663,7 +1693,7 @@ const WeekView = ({
             <WeekLunchBlock>LUNCH</WeekLunchBlock>
 
             {/* 4. Map over the `daysOfWeek` array again for the columns, using the index. */}
-            {daysOfWeek.map((day, dayIndex) => {
+            {daysOfWeek.filter((_, i) => !narrow || i < 5).map((day, dayIndex) => {
               // The index (0-6) will correctly correspond to Monday-Sunday.
               const isToday = day.isSame(moment(), 'day')
               const currentDayStr = day.format('YYYY-MM-DD')
@@ -1923,9 +1953,12 @@ const WeekView = ({
                             style={{
                               position: 'absolute',
                               top: `${event.displayTop}px`,
-                              width: `${event.displayWidth}px`,
+                              left: event.totalInStack > 1 ? `${(event.stackPosition * 100) / event.totalInStack}%` : undefined,
+                              width: event.totalInStack > 1 ? `calc(${100 / event.totalInStack}% - 2px)` : undefined,
                               height: `${event.displayHeight}px`,
                               zIndex: event.zIndex || 10,
+                              outline: event.clash ? '2px solid #ff5a52' : undefined,
+                              outlineOffset: event.clash ? '-2px' : undefined,
                             }}
                           >
                             <Link
@@ -2441,6 +2474,13 @@ const ControlsLayout = styled.div`
   align-items: center;
   margin-bottom: 2.25rem;
   justify-content: space-between;
+
+  @media (max-width: 991px) {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.75rem 0;
+  }
 `
 
 const EventCountDisplay = styled.div`
@@ -2452,10 +2492,28 @@ const ViewSelectorContainer = styled.div`
   display: flex;
   align-items: center;
   gap: 1.5rem;
+
+  @media (max-width: 991px) {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.5rem;
+  }
 `
 
 const StyledRadioGroup = styled(Radio.Group)`
   display: inline-flex;
+
+  @media (max-width: 991px) {
+    padding: 2px !important;
+
+    .ant-radio-button-wrapper {
+      height: 30px !important;
+      padding: 0 0.7rem !important;
+      font-size: 0.8125rem !important;
+      line-height: 28px !important;
+    }
+  }
+
   border: 0.7px solid #a29ca6;
   border-radius: 8px;
   padding: 4px;
@@ -2499,6 +2557,15 @@ const NavigationContainer = styled.div`
   display: flex;
   align-items: center;
   gap: 0.5rem;
+
+  @media (max-width: 991px) {
+    gap: 0.25rem;
+
+    button:nth-child(2) {
+      padding: 6px 8px;
+      font-size: 0.9rem;
+    }
+  }
 `
 
 const NavButton = styled.button`
@@ -2522,6 +2589,13 @@ const TimeText = styled.span`
   display: inline-block;
   min-width: 30px;
   margin-left: 12px;
+
+  @media (max-width: 991px) {
+    min-width: 0;
+    margin-left: 2px;
+    font-size: 0.625rem !important;
+  }
+
   text-align: right;
   padding-right: 5px;
   font-size: 0.85rem;
@@ -2550,6 +2624,12 @@ const CurrentDateDisplay = styled.button`
 const DateDisplay = styled.div`
   color: ${({ theme }) => theme.textColor};
   font-size: 1.25rem;
+
+  @media (max-width: 991px) {
+    width: 100%;
+    font-size: 1.05rem;
+  }
+
   margin-bottom: 0;
   font-weight: 500;
 `
@@ -2598,6 +2678,13 @@ const TimeSlot = styled.div`
     background: ${({ theme }) => theme.border || '#ECECEC'};
     opacity: 0.5;
     transform: translateY(-50%);
+  }
+
+  @media (max-width: 991px) {
+    &::after {
+      left: 28px;
+      width: 10px;
+    }
   }
 `
 
@@ -2710,6 +2797,11 @@ const WeekHeader = styled.div`
   grid-template-columns: 80px repeat(7, 1fr);
   min-width: 800px;
   width: 100%;
+
+  @media (max-width: 991px) {
+    grid-template-columns: 38px repeat(5, minmax(0, 1fr));
+    min-width: 0;
+  }
   /* The border-bottom and margin-bottom have been removed */
 `
 
@@ -2724,6 +2816,16 @@ const WeekDayHeader = styled.div`
   /* Add grid lines to match the columns below */
   border-bottom: 1px solid #ffffff0f;
   border-right: 1px solid #ffffff0f;
+
+  @media (max-width: 991px) {
+    flex-direction: column;
+    gap: 0;
+    padding: 0.4rem 0;
+
+    span {
+      font-size: 0.6875rem;
+    }
+  }
 
   /* Remove the vertical line on the very last day */
   &:last-child {
@@ -2748,6 +2850,11 @@ const WeekGrid = styled.div`
   grid-template-columns: 80px repeat(7, 1fr);
   min-height: 100px;
   min-width: 800px;
+
+  @media (max-width: 991px) {
+    grid-template-columns: 38px repeat(5, minmax(0, 1fr));
+    min-width: 0;
+  }
   width: 100%;
   color: #ffffff0f;
   position: relative;
@@ -2784,6 +2891,19 @@ const WeekEventBlock = styled.div`
   border-left: 4px solid ${({ color }) => darken(0.2, color)};
   border-radius: 6px;
   padding: 0.3rem;
+
+  @media (max-width: 991px) {
+    padding: 0.15rem 0.2rem;
+    border-left-width: 2px;
+    border-radius: 4px;
+
+    h4 {
+      font-size: 0.56rem !important;
+      white-space: normal;
+      word-break: break-all;
+    }
+  }
+
   margin-bottom: 0.5rem;
   color: ${({ theme }) => theme.textColor};
   cursor: pointer;
@@ -3181,6 +3301,13 @@ const WeekLunchBlock = styled.div`
   top: 270px;
   left: 80px; 
   width: calc(100% - 80px); 
+
+  @media (max-width: 991px) {
+    left: 38px;
+    width: calc(100% - 38px);
+    font-size: 0.75rem;
+  }
+
   height: 90px;
   
   background-color: ${({ theme }) => theme.secondary || '#2b273b'};
@@ -3201,4 +3328,43 @@ const WeekLunchBlock = styled.div`
   z-index: 1;
   pointer-events: none;
   box-sizing: border-box;
+`
+
+const MobileSummary = styled.section`
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  background: ${({ theme }) => theme.secondary};
+  border-radius: 12px;
+
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  h3 {
+    margin: 0;
+    color: ${({ theme }) => theme.textColor};
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+
+  .head span {
+    color: ${({ theme }) => theme.primary};
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+
+  .empty {
+    margin: 0;
+    color: ${({ theme }) => theme.textColorInactive};
+    font-size: 0.875rem;
+  }
+
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.5rem;
+  }
 `

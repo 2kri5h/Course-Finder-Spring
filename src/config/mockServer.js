@@ -19,6 +19,41 @@ const DEPT_NAMES = {
   MMM: 'Metallurgical Engineering and Materials Science', MS: 'Makerspace',
   PH: 'Physics', PS: 'Policy Studies', SC: 'Systems and Control Engineering', TD: 'Centre for Technology Alternatives for Rural Areas',
 }
+const DOMAINS = [
+  ['AI & Machine Learning', ['machine learning', 'deep learning', 'artificial intelligence', 'neural network', 'reinforcement learning', 'natural language', 'computer vision', 'data mining', 'generative', 'large language'], []],
+  ['Data Science & Statistics', ['statistic', 'data analytics', 'data science', 'probability', 'regression', 'stochastic', 'bayesian', 'econometric', 'big data'], []],
+  ['Programming & Software', ['programming', 'software', 'algorithm', 'data structure', 'compiler', 'operating system', 'database', 'computer network', 'distributed system', 'cryptograph', 'computing'], ['CS']],
+  ['Electronics & Hardware', ['circuit', 'vlsi', 'electronic', 'microprocessor', 'embedded', 'semiconductor', 'device', 'power system', 'electric machine', 'analog', 'digital system'], []],
+  ['Signals & Communication', ['signal processing', 'communication', 'wireless', 'image processing', 'information theory', 'antenna', 'radar', 'speech'], []],
+  ['Control & Robotics', ['control', 'robot', 'autonomous', 'mechatronic', 'dynamical system', 'drone', 'navigation'], ['SC']],
+  ['Finance & Economics', ['finance', 'financial', 'economic', 'market', 'accounting', 'investment', 'pricing', 'banking', 'trading', 'portfolio'], ['EC']],
+  ['Management & Entrepreneurship', ['management', 'entrepreneur', 'marketing', 'strategy', 'organisation', 'organization', 'business', 'startup', 'innovation', 'venture', 'leadership', 'intellectual property'], ['MG', 'ENT']],
+  ['Optimization & Operations', ['optimization', 'optimisation', 'operations research', 'linear programming', 'scheduling', 'supply chain', 'queue', 'decision', 'game theory', 'logistics'], ['IE']],
+  ['Mathematics', ['calculus', 'linear algebra', 'differential equation', 'real analysis', 'topology', 'number theory', 'combinatori', 'graph theory', 'numerical method', 'abstract algebra'], ['MA']],
+  ['Physics', ['quantum', 'electromagnet', 'relativity', 'optics', 'photonic', 'particle', 'condensed matter', 'statistical mechanics'], ['PH']],
+  ['Chemistry & Materials', ['chemistry', 'chemical reaction', 'polymer', 'material', 'metallurg', 'corrosion', 'catalys', 'spectroscop', 'nano', 'crystal'], ['CH', 'MM', 'MMM']],
+  ['Energy & Environment', ['energy', 'solar', 'renewable', 'climate', 'environment', 'pollution', 'sustainab', 'water', 'battery', 'carbon', 'hydrogen', 'waste'], ['EN', 'ES']],
+  ['Biology & Health', ['biolog', 'cell', 'molecular', 'protein', 'genetic', 'health', 'medical', 'biomedical', 'neuro', 'drug', 'genom', 'immun'], ['BS', 'DH']],
+  ['Design & Product', ['design thinking', 'product design', 'user experience', 'interaction design', 'visual', 'typography', 'animation', 'photography', 'film', 'game design', 'ux'], ['ID']],
+  ['Mechanics & Manufacturing', ['fluid', 'solid mechanics', 'heat transfer', 'manufacturing', 'machine design', 'thermal', 'aerodynamic', 'combustion', 'propulsion', 'vibration', 'turbulen', 'additive'], ['ME', 'AE', 'MS']],
+  ['Civil & Infrastructure', ['structural', 'transportation', 'geotechn', 'construction', 'hydraul', 'surveying', 'urban', 'concrete', 'infrastructure'], ['CE']],
+  ['Humanities & Social Sciences', ['philosophy', 'psychology', 'sociology', 'literature', 'history', 'linguistic', 'anthropolog', 'culture', 'ethics', 'language'], ['HS']],
+  ['Policy & Development', ['policy', 'development', 'rural', 'governance', 'public', 'social impact'], ['PS', 'TD']],
+  ['Earth & Space', ['geolog', 'earth', 'remote sensing', 'atmospher', 'planet', 'space', 'satellite', 'astro', 'ocean', 'seismic', 'mineral'], ['GS', 'GP', 'GNR']],
+]
+const domainsOf = (title, desc, dept) => {
+  const t = title.toLowerCase()
+  const d = desc.toLowerCase()
+  const out = []
+  DOMAINS.forEach(([name, kws, depts]) => {
+    const inTitle = kws.some((k) => t.includes(k))
+    const inDesc = kws.filter((k) => d.includes(k)).length
+    if (inTitle || inDesc >= 2 || depts.includes(dept)) out.push(name)
+  })
+  return out
+}
+const TYPE_GROUP = (t) => (/project/i.test(t) ? 'Project' : t === 'Non-credit' ? 'Non-credit' : t || 'Theory')
+
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
 let db = null
@@ -72,6 +107,7 @@ async function loadDB() {
             meets: s.meets,
           }
         })
+        const meetsAll = c.s.map((s) => s.meets.map(([d, l, a, b]) => ({ d, l, a: toMin(a), b: toMin(b) })))
         const tags = []
         if (c.m) tags.push('Minor')
         if (c.half) tags.push('Half Sem')
@@ -102,6 +138,13 @@ async function loadDB() {
           resourceRequestersCount: 0,
           reviews: [],
           resources: [],
+          domains: domainsOf(c.n, c.desc || '', dcode),
+          typeGroup: TYPE_GROUP(c.t),
+          instructors: [...new Set(c.s.flatMap((s) => s.ins))],
+          slotGroups: [...new Set(c.s.flatMap((s) => s.meets.map((m) => (/^\d/.test(m[1]) ? m[1].replace(/[A-Z]$/, '') : m[1]))))],
+          schedule: c.s.map((s, i) => ({ id: timetable[i].id, division: timetable[i].division, meets: s.meets.map(([d, l, a, b]) => ({ day: d, slot: l, start: a, end: b })), rooms: s.rooms, instructors: s.ins, limit: s.lim, half: s.term || '' })),
+          regLimit: Math.max(0, ...c.s.map((s) => s.lim || 0)),
+          _meets: meetsAll,
           _hay: `${c.c} ${code} ${c.n}`.toLowerCase(),
           _ins: (c.s.flatMap((s) => s.ins) || []).join(' ').toLowerCase(),
           _desc: (c.desc || '').toLowerCase(),
@@ -126,62 +169,134 @@ async function loadDB() {
 const pub = (c, fields) => {
   const fav = store.get().favorites.includes(c.code)
   const o = { ...c, favoritedByCount: fav ? 1 : 0 }
-  delete o._hay; delete o._ins; delete o._desc
+  delete o._hay; delete o._ins; delete o._desc; delete o._meets
   if (fields) { const f = fields.split(','); return Object.fromEntries(f.map((k) => [k, o[k]])) }
   return o
 }
 
-function userSlotSpans() {
+// real meeting times of every section in the user's timetable
+function myMeets() {
   const s = store.get()
-  return s.timetable.map((id) => db.ttById[id]).filter(Boolean).flatMap((t) => [...t.lectureSlots, ...t.tutorialSlots])
+  const out = []
+  s.timetable.forEach((id) => {
+    const t = db.ttById[id]
+    if (!t) return
+    const c = db.byCode[t.course]
+    const idx = c.semester[0].timetable.findIndex((x) => x.id === id)
+    ;(c._meets[idx] || []).forEach((m) => out.push({ ...m, half: t.half, code: c.code }))
+  })
+  return out
 }
+const halfOk = (a, b) => !a || !b || a === b
+const clashes = (meets, half, mine) =>
+  [...new Set(mine.filter((y) => halfOk(half, y.half) && meets.some((x) => x.d === y.d && x.a < y.b && y.a < x.b)).map((y) => y.code))]
+
+const csv = (v) => (v === undefined || v === null || v === '' ? [] : String(v).split(',').filter(Boolean))
 
 function listCourses(params = {}) {
   let list = db.courses
   const q = String(params.q || '').trim().toLowerCase()
+  let scored = null
   if (q) {
     const qc = q.replace(/\s+/g, '')
     const toks = q.split(/\s+/)
-    list = list
-      .map((c) => {
-        let sc = 0
-        if (c.code.toLowerCase().startsWith(qc)) sc += 100
-        for (const t of toks) {
-          if (c._hay.includes(t)) sc += 20
-          else if (c._ins.includes(t)) sc += 10
-          else if (params.search_fields !== 'code' && c._desc.includes(t)) sc += 3
-          else return null
-        }
-        return [c, sc]
-      })
-      .filter(Boolean)
-      .sort((a, b) => b[1] - a[1])
-      .map((x) => x[0])
+    scored = new Map()
+    list = list.filter((c) => {
+      let sc = 0
+      if (c.code.toLowerCase().startsWith(qc)) sc += 100
+      for (const t of toks) {
+        if (c._hay.includes(t)) sc += 20
+        else if (c._ins.includes(t)) sc += 10
+        else if (params.search_fields !== 'code' && c._desc.includes(t)) sc += 3
+        else return false
+      }
+      scored.set(c.code, sc)
+      return true
+    })
   }
-  if (params.department) { const d = String(params.department).split(','); list = list.filter((c) => d.includes(c.department.slug)) }
-  if (params.semester) { const s = String(params.semester).split(','); if (!s.includes(SEASON)) list = [] }
+  const deps = csv(params.department)
+  if (deps.length) list = list.filter((c) => deps.includes(c.department.slug))
+  const sems = csv(params.semester)
+  if (sems.length && !sems.includes(SEASON)) list = []
   if (params.halfsem === 'true') list = list.filter((c) => c.isHalfSemester)
+  if (params.minor === 'true') list = list.filter((c) => c.isMinor)
   if (params.credits_min) list = list.filter((c) => c.credits >= +params.credits_min)
-  if (params.credits_max) list = list.filter((c) => +params.credits_max >= 9 || c.credits <= +params.credits_max)
-  if (params.tags) {
-    const t = String(params.tags).split(',')
-    list = list.filter((c) => t.every((x) => c.tags.map(slugify).includes(x) || (x === 'minor' && c.isMinor)))
+  if (params.credits_max && +params.credits_max < 9) list = list.filter((c) => c.credits <= +params.credits_max)
+  const tags = csv(params.tags)
+  if (tags.length) list = list.filter((c) => tags.every((x) => c.tags.map(slugify).includes(x)))
+  const doms = csv(params.domain)
+  if (doms.length) list = list.filter((c) => c.domains.some((d) => doms.includes(slugify(d))))
+  const profs = csv(params.prof).map((x) => x.toLowerCase())
+  if (profs.length) list = list.filter((c) => c.instructors.some((i) => profs.includes(i.toLowerCase())))
+  const levels = csv(params.level).map(Number)
+  if (levels.length) list = list.filter((c) => levels.includes(c.level))
+  const types = csv(params.type)
+  if (types.length) list = list.filter((c) => types.includes(slugify(c.typeGroup)))
+  const slots = csv(params.slots)
+  if (slots.length) {
+    const g = slots.map((w) => (/^\d/.test(w) ? w.replace(/[A-Z]$/, '') : w))
+    list = list.filter((c) => c.slotGroups.some((x) => g.includes(x) || (x.startsWith('L') && g.includes('L')) || (x.startsWith('X') && g.includes('X'))))
   }
-  if (params.slots) {
-    const want = String(params.slots).split(',')
-    const groups = want.map((w) => (/^\d/.test(w) ? w.replace(/[A-Z]$/, '') : w))
-    list = list.filter((c) => c.semester[0].timetable.some((t) => [...t.lectureSlots, ...t.tutorialSlots].some((l) => groups.includes(/^\d/.test(l) ? l.replace(/[A-Z]$/, '') : l))))
+  if (params.timed === 'true') list = list.filter((c) => c._meets.some((m) => m.length))
+
+  // section-level constraints: a course stays if at least one division satisfies all of them
+  const free = csv(params.free_days)
+  const no8 = params.no_8am === 'true'
+  const noLate = params.no_late === 'true'
+  const avoid = params.avoid_slot_clash === 'true' || !!params.avoid_slots
+  if (free.length || no8 || noLate || avoid) {
+    const mine = avoid ? myMeets() : []
+    const mineCodes = new Set(mine.map((m) => m.code))
+    list = list.filter((c) => {
+      if (avoid && (mineCodes.has(c.code) || store.get().timetable.some((id) => db.ttById[id]?.course === c.code))) return false
+      return c._meets.some((ms, i) => {
+        if (free.length && ms.some((m) => free.includes(m.d))) return false
+        if (no8 && ms.some((m) => m.a < 9 * 60)) return false
+        if (noLate && ms.some((m) => m.b > 17 * 60 + 30)) return false
+        if (avoid && clashes(ms, c.semester[0].timetable[i].half, mine).length) return false
+        return true
+      })
+    })
   }
-  if (params.avoid_slots || params.avoid_slot_clash === 'true') {
-    const avoid = (params.avoid_slots ? String(params.avoid_slots).split(',') : userSlotSpans()).map(slotSpan).filter(Boolean)
-    const mine = new Set(store.get().timetable.map((id) => db.ttById[id]?.course))
-    list = list.filter((c) => !mine.has(c.code) && c.semester[0].timetable.some((t) => [...t.lectureSlots, ...t.tutorialSlots].every((l) => !avoid.some((a) => overlaps(a, slotSpan(l))))))
-  }
-  if (params.at) { // "day-row" : courses meeting in that 30-min cell (used by slot picker)
+  if (params.at) { // "col-row" : courses meeting in that 30-min cell (slot picker)
     const [col, row] = String(params.at).split('-').map(Number)
-    list = list.filter((c) => c.semester[0].timetable.some((t) => [...t.lectureSlots, ...t.tutorialSlots].some((l) => { const s = slotSpan(l); return s && s.col === col && s.a <= row && row < s.b })))
+    const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][col - 1]
+    const tmin = 8 * 60 + row * 30
+    list = list.filter((c) => c._meets.some((ms) => ms.some((m) => m.d === day && m.a < tmin + 30 && tmin < m.b)))
   }
-  return list
+
+  const sort = params.sort || (scored ? 'relevance' : 'code')
+  const byCode = (a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })
+  const sorters = {
+    relevance: (a, b) => (scored ? scored.get(b.code) - scored.get(a.code) : 0) || byCode(a, b),
+    code: byCode,
+    title: (a, b) => a.title.localeCompare(b.title),
+    credits_desc: (a, b) => b.credits - a.credits || byCode(a, b),
+    credits_asc: (a, b) => a.credits - b.credits || byCode(a, b),
+    seats: (a, b) => b.regLimit - a.regLimit || byCode(a, b),
+    level: (a, b) => a.level - b.level || byCode(a, b),
+  }
+  return [...list].sort(sorters[sort] || byCode)
+}
+
+function filterMeta() {
+  const count = (fn) => { const m = {}; db.courses.forEach((c) => [].concat(fn(c)).forEach((v) => { if (v !== '' && v != null) m[v] = (m[v] || 0) + 1 })); return m }
+  const dep = count((c) => c.department.slug)
+  const ins = count((c) => c.instructors)
+  const dom = count((c) => c.domains)
+  const lv = count((c) => c.level)
+  const ty = count((c) => c.typeGroup)
+  const sl = count((c) => c.slotGroups)
+  const slotRank = (s) => (/^\d+$/.test(s) ? +s : s[0] === 'L' ? 100 + (s === 'LX' ? 9 : +s.slice(1) || 0) : 200 + s.charCodeAt(1))
+  return {
+    departments: db.departments.map((d) => ({ ...d, count: dep[d.slug] || 0 })),
+    instructors: Object.entries(ins).sort((a, b) => a[0].localeCompare(b[0])).map(([name, n]) => ({ name, count: n })),
+    domains: DOMAINS.map(([name]) => ({ name, slug: slugify(name), count: dom[name] || 0 })).filter((d) => d.count),
+    levels: Object.entries(lv).filter(([l]) => +l).map(([l, n]) => ({ level: +l, count: n })).sort((a, b) => a.level - b.level),
+    types: Object.entries(ty).map(([name, n]) => ({ name, slug: slugify(name), count: n })).sort((a, b) => b.count - a.count),
+    slots: Object.entries(sl).map(([s, n]) => ({ slot: s, count: n })).sort((a, b) => slotRank(a.slot) - slotRank(b.slot)),
+    total: db.courses.length,
+  }
 }
 
 function paginate(list, params) {
@@ -232,7 +347,20 @@ async function route(method, url, params, body) {
   }
   if ((m = path.match(/^\/accounts\/profile\/timetable\/(\d+)$/))) {
     const id = +m[1]; const s = store.get()
-    if (method === 'put') { if (!s.timetable.includes(id)) s.timetable.push(id) } else s.timetable = s.timetable.filter((x) => x !== id)
+    let clash = []
+    if (method === 'put') {
+      const t = db.ttById[id]
+      const c = t && db.byCode[t.course]
+      if (c) {
+        const idx = c.semester[0].timetable.findIndex((x) => x.id === id)
+        s.timetable = s.timetable.filter((x) => db.ttById[x]?.course !== c.code)
+        store.set(s)
+        clash = clashes(c._meets[idx] || [], t.half, myMeets())
+      }
+      const s2 = store.get(); if (!s2.timetable.includes(id)) s2.timetable.push(id); store.set(s2)
+      return { clashes: clash }
+    }
+    s.timetable = s.timetable.filter((x) => x !== id)
     store.set(s); return {}
   }
   if ((m = path.match(/^\/accounts\/profile\/courses\/([^/]+)\/favorite$/))) {
@@ -259,6 +387,7 @@ async function route(method, url, params, body) {
     if (!c) return []
     return db.courses.filter((x) => x !== c && x.department.slug === c.department.slug && Math.abs(x.level - c.level) <= 100).slice(0, 6).map((x) => pub(x))
   }
+  if (path === '/meta/filters') return filterMeta()
   if (path === '/departments') return db.departments
   if (path === '/semesters') return [{ season: SEASON, year: YEAR }, { season: 'autumn', year: YEAR - 1 }]
   if (path === '/timetable') {

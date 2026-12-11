@@ -1,252 +1,171 @@
-import { ChatAlt, DocumentText } from '@styled-icons/heroicons-outline'
-import { Fragment, useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { ChevronDown, DocumentText, ExternalLink } from '@styled-icons/heroicons-outline'
+import { Fragment, useState } from 'react'
+import { useLocation, Link } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
-import { CourseContentRequestIcon } from 'components/CoursePage/CourseContentRequest'
 import FavoriteToggle from 'components/Favourites/FavoriteToggle'
-import { CardSplit, Divider, toast, Tag, Typography } from 'components/shared'
-import { ButtonSquareLink } from 'components/shared/Buttons'
-import { TimetableSelector } from 'components/Timetable'
-import { API } from 'config/api'
 import { hash, coursePageUrl } from 'helpers'
-import { useColorPicker, useResponsive } from 'hooks'
+import { useColorPicker } from 'hooks'
 import { device, fontSize } from 'styles/responsive'
 
-// TODO: Add highlight for description
+import AddToTimetable from './AddToTimetable'
+
 const HighlightMatches = ({ content }) => {
   const location = useLocation()
-  const queryString = new URLSearchParams(location.search)
-  const search = (queryString.get('q') || '').toLowerCase()
-  const re = new RegExp(`(${search})`, 'gi')
-
-  return content
-    .split(re)
-    .map((part, index) =>
-      part.toLowerCase() === search ? (
-        <Mark key={`c${String(index)}`}>{part}</Mark>
-      ) : (
-        <Fragment key={`c${String(index)}`}>{part}</Fragment>
-      )
-    )
-}
-
-const CourseItemMain = ({ courseData }) => {
-  const colorPicker = useColorPicker()
-  const [showDesc, setShowDesc] = useState(false)
-  const {
-    code,
-    credits,
-    department,
-    title,
-    description,
-    tags,
-    favoritedByCount,
-  } = courseData
-
-  const creditColorPicker = (_credits) => {
-    if (_credits >= 10) return colorPicker(0)
-    if (_credits >= 8) return colorPicker(1)
-    if (_credits >= 6) return colorPicker(2)
-    if (_credits >= 4) return colorPicker(3)
-    if (_credits >= 2) return colorPicker(4)
-    return colorPicker(5)
-  }
-
-  return (
-    <>
-      <SubTitle>
-        <DepartmentContainer
-          style={{ color: colorPicker(hash(department.name)) }}
-        >
-          {department.name}
-        </DepartmentContainer>
-
-        <RightIcons>
-          <TagsContainer>
-            {credits > 0 && (
-              <Tag style={{ color: creditColorPicker(credits) }}>
-                {credits} credit{credits > 1 ? 's' : ''}
-              </Tag>
-            )}
-
-            {tags.map((tag) => (
-              <Tag key={tag} style={{ color: colorPicker(hash(tag)) }}>
-                {tag}
-              </Tag>
-            ))}
-          </TagsContainer>
-
-          <FavoriteToggle code={code} initialCount={favoritedByCount} />
-        </RightIcons>
-      </SubTitle>
-
-      <TitleContainer to={coursePageUrl(code, title)}>
-        <h1>
-          <HighlightMatches content={code} />
-        </h1>
-
-        <h2>
-          <HighlightMatches content={title} />
-        </h2>
-      </TitleContainer>
-
-      <MetaRow>
-        {slotSummary(courseData) && <span>{slotSummary(courseData)}</span>}
-        <DescToggle
-          type="button"
-          $on={showDesc}
-          disabled={!description?.length}
-          onClick={() => setShowDesc((v) => !v)}
-        >
-          <DocumentText size="14" />
-          {description?.length
-            ? showDesc
-              ? 'Hide description'
-              : 'Description'
-            : 'No description'}
-        </DescToggle>
-      </MetaRow>
-
-      {showDesc && (
-        <Typography.Paragraph style={{ marginTop: '0.5rem', marginBottom: 0 }}>
-          {description}
-        </Typography.Paragraph>
-      )}
-    </>
+  const search = (new URLSearchParams(location.search).get('q') || '').trim()
+  if (!search) return content
+  const esc = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = new RegExp(`(${esc})`, 'gi')
+  return content.split(re).map((part, i) =>
+    part.toLowerCase() === search.toLowerCase() ? <Mark key={String(i)}>{part}</Mark> : <Fragment key={String(i)}>{part}</Fragment>
   )
 }
 
-const slotSummary = ({ semester }) => {
-  const tt = semester?.[0]?.timetable ?? []
-  const labels = [
-    ...new Set(
-      tt.flatMap((t) =>
-        [...t.lectureSlots, ...t.tutorialSlots].map((l) =>
-          /^\d/.test(l) ? l.replace(/[A-Z]$/, '') : l
-        )
-      )
-    ),
-  ]
-  if (!labels.length) return ''
-  return `Slot ${labels.join(' / ')}`
+const DAY_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+// one-line schedule for the first division that has timings
+const scheduleLine = (schedule) => {
+  const s = schedule?.find((x) => x.meets?.length)
+  if (!s) return ''
+  const meets = [...s.meets].sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day))
+  const sameTime = meets.every((m) => m.start === meets[0].start && m.end === meets[0].end)
+  if (sameTime) return `${meets.map((m) => m.day).join(' · ')}  ${meets[0].start}–${meets[0].end}`
+  return meets.map((m) => `${m.day} ${m.start}`).join(' · ')
 }
 
-// TODO: Improve responsiveness
-const CourseItemSub = ({ courseData }) => {
-  const { isMobile, isMobileS } = useResponsive()
-  const [, setLoading] = useState(true)
-  const [allResCount, setAllResCount] = useState(0)
-  const [allRevCount, setAllRevCount] = useState(0)
-
-  const {
-    code,
-    title,
-    semester,
-    reviewsCountIgnore,
-    resourcesCountIgnore,
-    reviewRequestersCount,
-    resourceRequestersCount,
-  } = courseData
-
-  useEffect(() => {
-    const fetchResources = async () => {
-      try {
-        setLoading(true)
-        const response = await API.courses.listResources({ code })
-        setAllResCount(Object.keys(response).length)
-      } catch (error) {
-        toast({ status: 'error', content: error })
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchResources()
-    const fetchReviews = async () => {
-      try {
-        setLoading(true)
-        const response = await API.courses.listReviews({ code })
-        setAllRevCount(Object.keys(response).length)
-      } catch (error) {
-        toast({ status: 'error', content: error })
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchReviews()
-  }, [code])
-  return (
-    <>
-      <TimetableSelector semester={semester} />
-
-      {(isMobileS || !isMobile) && <Divider margin="0.75rem 0" />}
-      {isMobile && !isMobileS && (
-        <Divider style={{ width: '1px' }} type="vertical" />
-      )}
-
-      <div>
-        <FlexGap style={{ marginBottom: '0.75rem' }}>
-          <ButtonSquareLink
-            to={`${coursePageUrl(code, title)}#reviews`}
-            style={{ width: '100%', borderRadius: '0.5rem 0 0 0.5rem' }}
-          >
-            <ChatAlt size="16" />
-            Reviews {allRevCount > 0 && `(${allRevCount})`}
-          </ButtonSquareLink>
-
-          <CourseContentRequestIcon
-            code={code}
-            type="reviews"
-            initialCount={reviewRequestersCount}
-            tooltip="Request reviews"
-          />
-        </FlexGap>
-
-        <FlexGap>
-          <ButtonSquareLink
-            style={{ width: '100%', borderRadius: '0.5rem 0 0 0.5rem' }}
-            to={`${coursePageUrl(code, title)}#resources`}
-          >
-            <DocumentText size="16" />
-            Resources {allResCount > 0 && `(${allResCount})`}
-          </ButtonSquareLink>
-
-          <CourseContentRequestIcon
-            code={code}
-            type="resources"
-            initialCount={resourceRequestersCount}
-            tooltip="Request resources"
-          />
-        </FlexGap>
-      </div>
-    </>
-  )
+const slotLabel = (groups) => {
+  if (!groups?.length) return ''
+  return groups.map((g) => (/^\d+$/.test(g) ? `Slot ${g}` : g)).join(' / ')
 }
 
 const CourseItem = ({ courseData }) => {
+  const colorPicker = useColorPicker()
+  const [showDesc, setShowDesc] = useState(false)
+  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl } = courseData
+
+  const sched = scheduleLine(schedule)
+  const profs = instructors ?? []
+  const divisions = schedule?.length ?? 0
+
   return (
-    <CardSplit
-      main={<CourseItemMain courseData={courseData} />}
-      sub={<CourseItemSub courseData={courseData} />}
-      subWidth="13rem"
-    />
+    <Card>
+      <Top>
+        <Dept style={{ color: colorPicker(hash(department.name)) }}>{department.name}</Dept>
+        <Chips>
+          {credits > 0 && <Chip $strong>{credits} cr</Chip>}
+          {isMinor && <Chip $c="#e58be6">Minor</Chip>}
+          {isHalfSemester && <Chip $c="#f0b35c">Half sem</Chip>}
+          {typeGroup && typeGroup !== 'Theory' && <Chip $c="#7ddc8c">{typeGroup}</Chip>}
+        </Chips>
+        <FavoriteToggle code={code} initialCount={favoritedByCount} />
+      </Top>
+
+      <TitleLink to={coursePageUrl(code, title)}>
+        <h1><HighlightMatches content={code} /></h1>
+        <h2><HighlightMatches content={title} /></h2>
+      </TitleLink>
+
+      <Meta>
+        {(slotGroups?.length > 0 || sched) && (
+          <span className="slot">
+            {slotLabel(slotGroups)}
+            {sched && <em>{sched}</em>}
+          </span>
+        )}
+        {profs.length > 0 && (
+          <span className="prof" title={profs.join(', ')}>
+            {profs.slice(0, 2).join(', ')}
+            {profs.length > 2 ? ` +${profs.length - 2}` : ''}
+          </span>
+        )}
+        {divisions > 1 && <span>{divisions} divisions</span>}
+      </Meta>
+
+      {showDesc && <Desc>{description}</Desc>}
+
+      <Actions>
+        <Ghost type="button" $on={showDesc} disabled={!description?.length} onClick={() => setShowDesc((v) => !v)}>
+          <DocumentText size="16" />
+          {description?.length ? (showDesc ? 'Hide description' : 'Description') : 'No description'}
+          {description?.length > 0 && <ChevronDown size="14" style={{ transform: showDesc ? 'rotate(180deg)' : 'none', transition: '150ms' }} />}
+        </Ghost>
+        {ascUrl && (
+          <GhostA href={ascUrl} target="_blank" rel="noreferrer" title="Open on ASC">
+            <ExternalLink size="16" /> <span>ASC</span>
+          </GhostA>
+        )}
+        <Spacer />
+        <AddToTimetable course={courseData} />
+      </Actions>
+    </Card>
   )
 }
 
 export default CourseItem
 
-const TitleContainer = styled(Link)`
+const Card = styled.article`
+  padding: 1rem 1.25rem;
+  background: ${({ theme }) => theme.secondary};
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0.5rem rgb(0 0 0 / 25%);
+
+  @media ${device.max.md} {
+    padding: 0.875rem 1rem;
+  }
+`
+
+const Top = styled.div`
   display: flex;
-  gap: 0.375rem;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2rem;
+`
+
+const Dept = styled.span`
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: ${fontSize.static.xs};
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.9;
+`
+
+const Chips = styled.div`
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+`
+
+const Chip = styled.span`
+  padding: 0.125rem 0.5rem;
+  color: ${({ $c, theme }) => $c || theme.textColor};
+  font-weight: ${({ $strong }) => ($strong ? 600 : 500)};
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  background: ${({ theme }) => theme.darksecondary};
+  border-radius: 0.375rem;
+`
+
+const TitleLink = styled(Link)`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
   align-items: baseline;
+  margin-top: 0.125rem;
   color: ${({ theme }) => theme.textColor};
 
   h1 {
+    margin: 0;
+    color: inherit;
     font-weight: 600;
     font-size: ${fontSize.responsive.xl};
   }
 
   h2 {
+    margin: 0;
+    color: inherit;
     font-weight: 400;
     font-size: ${fontSize.responsive.md};
   }
@@ -263,85 +182,91 @@ const Mark = styled.mark`
   background: ${({ theme }) => theme.primary};
 `
 
-const SubTitle = styled.div`
+const Meta = styled.div`
   display: flex;
-  align-items: center;
-  height: 2rem;
-  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.375rem;
+  color: ${({ theme }) => theme.textColorInactive};
+  font-size: 0.8125rem;
 
-  @media ${device.max.xs}, ${device.min.lg} and ${device.max.xl} {
-    height: 3rem;
-  }
-`
-
-const DepartmentContainer = styled.span`
-  width: 100%;
-  color: ${({ theme }) => theme.primary};
-  font-weight: 600;
-  font-size: ${fontSize.responsive.xs};
-  opacity: 0.85;
-
-  @media ${device.min.md} {
+  .slot {
+    color: ${({ theme }) => theme.primary};
     font-weight: 500;
   }
+
+  em {
+    margin-left: 0.5rem;
+    color: ${({ theme }) => theme.textColorInactive};
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  .prof {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 `
 
-const RightIcons = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+const Desc = styled.p`
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.875rem;
+  color: ${({ theme }) => theme.textColor};
+  font-size: 0.875rem;
+  line-height: 1.6;
+  background: ${({ theme }) => theme.darksecondary};
+  border-radius: 0.5rem;
 `
 
-const TagsContainer = styled.div`
+const Actions = styled.div`
   display: flex;
-  flex-direction: row-reverse;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: center;
-  height: 3rem;
-  margin-left: 0.5rem;
-  overflow-y: scroll;
+  margin-top: 0.875rem;
 
-  @media ${device.max.xs}, ${device.min.lg} and ${device.max.xl} {
-    display: block;
-    max-width: 6rem;
-
-    > :not(:last-child) {
-      margin-bottom: 0.5rem;
+  @media ${device.max.xs} {
+    > :last-child {
+      flex: 1 1 100%;
     }
   }
 `
 
-const MetaRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  margin-top: 0.75rem;
-  color: ${({ theme }) => theme.textColorInactive};
-  font-size: ${fontSize.responsive.xs};
-`
-
-const DescToggle = styled.button`
+const ghost = `
   display: inline-flex;
   gap: 0.375rem;
   align-items: center;
-  padding: 0.25rem 0.625rem;
-  color: ${({ theme, $on }) => ($on ? theme.darksecondary : theme.textColor)};
-  font-size: ${fontSize.responsive.xs};
-  background: ${({ theme, $on }) => ($on ? theme.primary : theme.darksecondary)};
-  border: 1px solid ${({ theme }) => theme.primary};
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
   border-radius: 0.5rem;
   cursor: pointer;
+`
+
+const Ghost = styled.button`
+  ${ghost}
+  color: ${({ theme, $on }) => ($on ? theme.primary : theme.textColor)};
+  background: ${({ theme }) => theme.darksecondary};
+  border: 1px solid ${({ theme, $on }) => ($on ? theme.primary : 'transparent')};
 
   &:disabled {
-    border-color: transparent;
     cursor: default;
-    opacity: 0.5;
+    opacity: 0.45;
   }
 `
 
-const FlexGap = styled.div`
-  display: flex;
-  gap: 0.25rem;
-  width: 100%;
+const GhostA = styled.a`
+  ${ghost}
+  color: ${({ theme }) => theme.textColor};
+  background: ${({ theme }) => theme.darksecondary};
+
+  &:hover {
+    color: ${({ theme }) => theme.primary};
+  }
+`
+
+const Spacer = styled.div`
+  flex: 1;
 `

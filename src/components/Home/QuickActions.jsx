@@ -1,6 +1,5 @@
 import React from 'react'
-import { FaRegFile } from 'react-icons/fa'
-import { FiCalendar, FiBell, FiUpload } from 'react-icons/fi'
+import { FiCalendar, FiBell, FiGrid, FiSearch } from 'react-icons/fi'
 import { useNavigate } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
@@ -8,34 +7,34 @@ const QuickActions = () => {
   const navigate = useNavigate()
   const actions = [
     {
+      id: 'browse',
+      icon: <FiSearch />,
+      title: 'Find courses',
+      subtitle: 'Filter by slot, topic, prof',
+      onClick: () => navigate('/courses'),
+    },
+    {
+      id: 'timetable',
+      icon: <FiGrid />,
+      title: 'Build timetable',
+      subtitle: 'Spot clashes instantly',
+      onClick: () => navigate('/timetable/week'),
+    },
+    {
       id: 'add-event',
       icon: <FiCalendar />,
-      title: 'Add Event',
-      subtitle: 'sync it to your timetable',
+      title: 'Add event',
+      subtitle: 'Sync it to your timetable',
       onClick: () =>
         navigate('/timetable/month', { state: { autoOpen: 'personal' } }),
     },
     {
       id: 'set-reminder',
       icon: <FiBell />,
-      title: 'Set Reminder',
+      title: 'Set reminder',
       subtitle: 'Stay on track',
       onClick: () =>
         navigate('/timetable/day', { state: { autoOpen: 'reminder' } }),
-    },
-    {
-      id: 'request-resource',
-      icon: <FaRegFile />,
-      title: 'Request Resource',
-      subtitle: 'Ask for study material',
-      onClick: () => navigate(`/courses`),
-    },
-    {
-      id: 'upload-resource',
-      icon: <FiUpload />,
-      title: 'Upload Resource',
-      subtitle: 'Contribute study material',
-      onClick: () => navigate(`/contribute`),
     },
   ]
 
@@ -59,6 +58,10 @@ export default QuickActions
 
 const Container = styled.div`
   margin: 2rem 1rem 1rem 1rem;
+
+  @media (max-width: 600px) {
+    margin: 1.25rem 0 0.5rem;
+  }
 `
 
 const Heading = styled.h3`
@@ -81,9 +84,9 @@ const ActionsGrid = styled.div`
     grid-template-columns: repeat(2, minmax(200px, 1fr));
   }
 
-  /* Small screens: stack vertically */
   @media (max-width: 600px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.625rem;
   }
 `
 
@@ -105,12 +108,19 @@ const ActionCard = styled.div`
 
   @media (max-width: 768px) {
     height: auto;
-    padding: 0.8rem;
+    padding: 0.75rem;
+    border-width: 2px;
+    border-radius: 12px;
   }
 `
 
 const IconWrapper = styled.div`
   font-size: 1.8rem;
+
+  @media (max-width: 600px) {
+    font-size: 1.375rem;
+  }
+
   color: white;
   margin-bottom: 0.5rem;
 `

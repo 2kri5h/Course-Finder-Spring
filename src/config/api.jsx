@@ -190,6 +190,10 @@ export const API = {
     delete: async ({ id }) => APIInstance.delete(`/rapidreviews/${id}`),
   },
 
+  meta: {
+    filters: async () => APIInstance.get('/meta/filters'),
+  },
+
   // * Departments endpoints
   departments: {
     list: async () => APIInstance.get('/departments'),

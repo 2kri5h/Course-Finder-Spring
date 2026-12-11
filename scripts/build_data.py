@@ -4,9 +4,16 @@ wb = openpyxl.load_workbook(src, data_only=True)
 rows = list(wb.worksheets[0].iter_rows(values_only=True))[1:]
 det = list(wb.worksheets[1].iter_rows(values_only=True))[1:]
 
+import ftfy
 def clean(s):
     if s is None: return ''
-    s = str(s)
+    s = ftfy.fix_text(str(s))
+    s = re.sub(r'[\uf000-\uf0ff]', '•', s)
+    s = re.sub(r'ï[,‚]?\s?[·§•\u0080-\u00ff]?', '•', s)
+    s = re.sub(r'â—[¦]?|â–[ª]?|â€¢', '•', s).replace('â€“', '–').replace('â€™', "'").replace('â€', '"')
+    s = re.sub(r"•'?·", '•', s)
+    s = re.sub(r'•\s*•', '•', s)
+    s = s.replace('\u200b', '').replace('\u200e', '').replace('◦', '•').replace('▪', '•').replace('●', '•')
     s = s.replace('\ufffd', "'").replace('ï¿½', "'")
     s = re.sub(r'30222[2345]', lambda m: {'302222': "'", '302223': '"', '302224': '"', '302225': '• '}[m.group(0)], s)
     s = s.replace('Bernoulli"s', "Bernoulli's")

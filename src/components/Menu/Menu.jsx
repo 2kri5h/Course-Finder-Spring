@@ -25,7 +25,7 @@ const Menu = () => {
   // ? mobile devices horizontal menu & desktops vertical menu
   const profile = useSelector(selectUserProfile)
   const { isMobile } = useResponsive()
-  const iconSize = isMobile ? '1.5rem' : '1.125rem'
+  const iconSize = isMobile ? '1.375rem' : '1.125rem'
 
   return (
     <Container>
@@ -75,26 +75,33 @@ const Menu = () => {
 export default Menu
 
 const Container = styled.nav`
-  position: sticky;
-  top: 0;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 100;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: space-around;
   width: 100%;
-  height: 3rem;
-  padding: 0 0.75rem;
+  height: calc(3.75rem + env(safe-area-inset-bottom));
+  padding: 0 0.25rem env(safe-area-inset-bottom);
   background: ${({ theme }) => theme.secondary};
-  box-shadow: 0 0 0.5rem rgb(0 0 0 / 50%);
+  border-top: 1px solid ${({ theme }) => theme.dividerColor};
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 35%);
 
   @media ${device.min.md} {
     position: fixed;
     top: 3rem;
+    right: auto;
+    bottom: auto;
     z-index: 8; /* For shadow effects */
     flex-direction: column;
     justify-content: initial;
     width: ${({ theme }) => theme.asideWidthLeft};
     height: calc(100% - 3rem);
     padding: 0;
+    border-top: 0;
+    box-shadow: 0 0 0.5rem rgb(0 0 0 / 50%);
   }
 `

@@ -186,6 +186,13 @@ const SearchContainer = styled.div`
   justify-content: center;
   height: 3rem;
   width: 15rem;
+
+  @media (max-width: 768px) {
+    position: static;
+    width: 100%;
+    background: none !important;
+  }
+
   background: linear-gradient(
     0deg,
     ${({ theme }) => rgba(theme.darksecondary, 0)} 0%,
@@ -205,6 +212,13 @@ const StyledIcon = styled(({ Icon, className, ...props }) => {
 const StyledInput = styled(Input)`
   width: 600px;
   max-width: 90%;
+
+  @media (max-width: 768px) {
+    max-width: 100%;
+    height: 2.75rem;
+    border-radius: 12px;
+  }
+
   height: 2.2rem;
   background: #2b273b !important;
   border: 1px solid #3e3e60 !important;

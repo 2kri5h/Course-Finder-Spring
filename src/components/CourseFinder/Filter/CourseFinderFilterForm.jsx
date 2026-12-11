@@ -1,408 +1,310 @@
-import { InformationCircle, X } from '@styled-icons/heroicons-outline'
-import { Checkbox, Select, Switch, Tooltip } from 'antd'
-import { kebabCase } from 'lodash'
-import React, { useState, useEffect } from 'react'
-import { useSelector } from 'react-redux'
+import { InformationCircle } from '@styled-icons/heroicons-outline'
+import { Select, Switch, Tooltip } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
-import { Form, Slider, toast } from 'components/shared'
-import { ButtonIconDanger } from 'components/shared/Buttons'
+import { Slider } from 'components/shared'
 import { API } from 'config/api'
-import tags from 'data/tags.json'
-import { slots } from 'data/timetable'
-import { useQueryString } from 'hooks'
-import { selectDepartments } from 'store/courseSlice'
 
 export const filterKeys = [
-  'p',
-  'semester',
-  'department',
-  'credits_min',
-  'credits_max',
-  'halfsem',
-  'running',
-  'tags',
-  'slots',
-  'avoid_slots',
-  'avoid_slot_clash',
-  'programs',
+  'p', 'semester', 'department', 'domain', 'prof', 'slots', 'free_days', 'no_8am', 'no_late',
+  'avoid_slot_clash', 'avoid_slots', 'level', 'type', 'credits_min', 'credits_max', 'minor', 'halfsem', 'timed', 'tags',
 ]
 
-const CourseFinderFilterItem = ({ label, onClear, content }) => (
-  <CourseFinderFilterItemContainer>
-    <FilterTitle>{label}</FilterTitle>
-    {content || (
-      <ButtonIconDanger
-        onClick={onClear}
-        size="default"
-        icon={<X size="20" />}
-        style={{ borderRadius: '50%' }}
-      />
-    )}
-  </CourseFinderFilterItemContainer>
-)
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+const CREDIT_MARKS = { 2: '<3', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '>8' }
 
-/** Mount Select dropdown inside this root (not body) so it scrolls with the aside / filter panel. */
-const FILTER_POPUP_ROOT_ID = 'course-filter-popup-root'
-
-const getFilterSelectPopupContainer = (trigger) => {
-  if (!trigger?.closest) return document.body
-  return trigger.closest(`#${FILTER_POPUP_ROOT_ID}`) || document.body
+let metaCache = null
+export const useFilterMeta = () => {
+  const [meta, setMeta] = useState(metaCache)
+  useEffect(() => {
+    if (metaCache) return
+    API.meta.filters().then((m) => { metaCache = m; setMeta(m) }).catch(() => {})
+  }, [])
+  return meta
 }
 
-const CourseFinderFilterForm = ({ setLoading }) => {
-  const { deleteQueryString, getQueryString, setQueryString } = useQueryString()
-  const [form] = Form.useForm()
-  const [userTimetableCourses, setUserTimetableCourses] = useState([])
-  const [semesters, setSemesters] = useState({})
-  const [programs, setPrograms] = useState([])
-  const [loadingPrograms, setLoadingPrograms] = useState(false)
-
-  const getSemesters = async () => {
-    try {
-      const response = await API.semesters.list()
-      setSemesters(response[0])
-    } catch (error) {
-      toast({ status: 'error', content: error })
-    }
-  }
-
-  const fetchPrograms = async () => {
-    try {
-      setLoadingPrograms(true)
-      const response = await API.programs.dropdown()
-      setPrograms(response.data || response)
-    } catch (error) {
-      toast({
-        status: 'error',
-        content: 'Failed to load programs',
-        key: 'programs-error',
-      })
-      setPrograms([])
-    } finally {
-      setLoadingPrograms(false)
-    }
-  }
-
-  const getUserTimetableSlots = () => {
-    if (!semesters.season || !semesters.year || !userTimetableCourses?.length)
-      return []
-    return userTimetableCourses.flatMap((item) => [
-      ...(item.lectureSlots || []),
-      ...(item.tutorialSlots || []),
-    ])
-  }
-  useEffect(() => {
-    getSemesters()
-    fetchPrograms()
-  }, [])
-
-  useEffect(() => {
-    const fetchUserTimetable = async () => {
-      try {
-        if (!semesters.season || !semesters.year) {
-          setUserTimetableCourses([])
-          return
-        }
-        const response = await API.profile.timetable.read({
-          season: semesters.season,
-          year: semesters.year,
-        })
-        setUserTimetableCourses(response)
-      } catch (error) {
-        toast({
-          status: 'error',
-          content: 'Failed to fetch user timetable',
-          key: 'timetable-error',
-        })
-        setUserTimetableCourses([])
-      }
-    }
-    fetchUserTimetable()
-  }, [semesters])
-
-  const handleFilterClear = (formField, qsFields) => () => {
-    const defaultInitialValues = {
-      semester: [],
-      credits: [2, 9],
-      halfsem: false,
-      running: false,
-      department: [],
-      tags: [],
-      slots: [],
-      avoid_slots: [],
-      avoid_slot_clash: false,
-      programs: [],
-    }
-
-    form.setFieldsValue({
-      [formField]: defaultInitialValues[formField],
+// read & write filters straight from the URL so every view is shareable
+export const useFilters = () => {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const qs = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const get = (k) => qs.get(k)
+  const list = (k) => (qs.get(k) ? qs.get(k).split(',') : [])
+  const set = (changes) => {
+    const next = new URLSearchParams(window.location.search)
+    Object.entries(changes).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length)) next.delete(k)
+      else next.set(k, Array.isArray(v) ? v.join(',') : String(v))
     })
-
-    deleteQueryString(...qsFields, 'p')
+    if (!('p' in changes)) next.delete('p')
+    navigate({ pathname: location.pathname, search: next.toString() }, { replace: true })
   }
-
-  const handleFilterUpdate = (_, allFields) => {
-    setLoading(true)
-    deleteQueryString('p')
-
-    if (
-      Array.isArray(allFields?.credits) &&
-      typeof allFields.credits[0] === 'number' &&
-      allFields.credits[0] !== 2
-    )
-      setQueryString('credits_min', allFields.credits[0].toString())
-    else deleteQueryString('credits_min')
-
-    if (
-      Array.isArray(allFields?.credits) &&
-      typeof allFields.credits[1] === 'number' &&
-      allFields.credits[1] !== 9
-    )
-      setQueryString('credits_max', allFields.credits[1].toString())
-    else deleteQueryString('credits_max')
-
-    setQueryString('department', allFields.department)
-    setQueryString('semester', allFields.semester)
-    setQueryString('tags', allFields.tags)
-    setQueryString('slots', allFields.slots)
-
-    if (allFields.programs && allFields.programs.length > 0) {
-      setQueryString('programs', allFields.programs.join(','))
-    } else {
-      deleteQueryString('programs')
-    }
-
-    if (allFields.avoid_slot_clash) {
-      const userSlots = getUserTimetableSlots()
-      if (userSlots && userSlots.length > 0) {
-        setQueryString('avoid_slots', userSlots.join(','))
-        setQueryString('avoid_slot_clash', 'true')
-      } else {
-        deleteQueryString('avoid_slots')
-      }
-    } else {
-      deleteQueryString('avoid_slots')
-      deleteQueryString('avoid_slot_clash')
-    }
-
-    if (allFields.halfsem) setQueryString('halfsem', 'true')
-    else deleteQueryString('halfsem')
-
-    if (allFields.running) setQueryString('running', 'true')
-    else deleteQueryString('running')
+  const toggleIn = (k, v) => {
+    const cur = list(k)
+    set({ [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] })
   }
+  const clearAll = () => set(Object.fromEntries(filterKeys.map((k) => [k, null])))
+  return { get, list, set, toggleIn, clearAll }
+}
 
-  const semesterOptions = [
-    { label: 'Autumn', value: 'autumn' },
-    { label: 'Spring', value: 'spring' },
-  ]
+const Section = ({ title, hint, onClear, active, children }) => (
+  <Sec>
+    <SecHead>
+      <span>
+        {title}
+        {hint && (
+          <Tooltip title={hint}>
+            <InformationCircle size="14" style={{ marginLeft: 6, opacity: 0.7, cursor: 'help' }} />
+          </Tooltip>
+        )}
+      </span>
+      {active && onClear && (
+        <ClearBtn type="button" onClick={onClear}>
+          Clear
+        </ClearBtn>
+      )}
+    </SecHead>
+    {children}
+  </Sec>
+)
 
-  const departmentOptions = useSelector(selectDepartments)?.map((d) => ({
-    label: d.name,
-    value: d.slug,
-  }))
+const ToggleRow = ({ label, hint, checked, onChange }) => (
+  <Row>
+    <span>
+      {label}
+      {hint && <small>{hint}</small>}
+    </span>
+    <Switch size="small" checked={checked} onChange={onChange} />
+  </Row>
+)
 
-  const tagOptions = ['Minor', 'Half Sem', 'Lab', 'Seminar', 'Other Project', 'Project Stage 1', 'Project Stage 2', 'Non-credit'].map((tag) => ({
-    label: tag,
-    value: kebabCase(tag),
-  }))
+const getPopup = (trigger) => trigger?.closest?.('#course-filter-root') || document.body
 
-  const slotOptions = Object.keys(slots).reduce((acc, slot) => {
-    const label = slot[0].match(/^\d/) ? slot.match(/\d+/g)?.join('') : slot
-    const value = slot
-    if (!acc.some((option) => option.label === label)) {
-      acc.push({ label, value })
-    }
-    return acc
-  }, [])
+const CourseFinderFilterForm = () => {
+  const f = useFilters()
+  const meta = useFilterMeta()
 
-  const programOptions = programs.map((program) => ({
-    label: `${program.name} (${program.courseCount} courses)`,
-    value: program.id,
-  })) // TODO : need to replace with all the programs later
+  const deps = f.list('department')
+  const doms = f.list('domain')
+  const profs = f.list('prof')
+  const slots = f.list('slots')
+  const free = f.list('free_days')
+  const levels = f.list('level')
+  const types = f.list('type')
+  const sems = f.list('semester')
+  const cmin = parseInt(f.get('credits_min') ?? 2, 10)
+  const cmax = parseInt(f.get('credits_max') ?? 9, 10)
+
+  const deptOptions = (meta?.departments ?? []).map((d) => ({ label: `${d.name} (${d.count})`, value: d.slug }))
+  const profOptions = (meta?.instructors ?? []).map((p) => ({ label: `${p.name} (${p.count})`, value: p.name }))
 
   return (
-    <FilterFormRoot id={FILTER_POPUP_ROOT_ID}>
-      <Form
-        form={form}
-        name="course_filter"
-        layout="vertical"
-        onValuesChange={handleFilterUpdate}
-        initialValues={{
-          semester: getQueryString('semester')?.split(',') ?? [],
-          halfsem: getQueryString('halfsem') === 'true',
-          running: getQueryString('running') === 'true',
-          credits: [
-            parseInt(getQueryString('credits_min') ?? 2, 10),
-            parseInt(getQueryString('credits_max') ?? 9, 10),
-          ],
-          department: getQueryString('department')?.split(',') ?? [],
-          tags: getQueryString('tags')?.split(',') ?? [],
-          slots: getQueryString('slots')?.split(',') ?? [],
-          avoid_slots: getQueryString('avoid_slots')
-            ? getQueryString('avoid_slots').split(',')
-            : [],
-          avoid_slot_clash:
-            getQueryString('avoid_slot_clash') === 'true' ||
-            getQueryString('avoid_slots') !== null,
-          programs: getQueryString('programs')?.split(',') ?? [],
-        }}
-        style={{ gap: '1rem', padding: '0 0.5rem' }}
-      >
-        <CourseFinderFilterItem
-          label="Running courses only"
-          onClear={handleFilterClear('running', ['running'])}
-          content={
-            <Form.Item name="running" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          }
-        />
+    <Root id="course-filter-root">
+      <Section title="Semester" active={sems.length > 0} onClear={() => f.set({ semester: null })}>
+        <Pills>
+          {[['spring', 'Spring 2026–27'], ['autumn', 'Autumn']].map(([v, l]) => (
+            <Pill key={v} type="button" $on={sems.includes(v)} onClick={() => f.toggleIn('semester', v)} title={v === 'autumn' ? 'Only spring data is loaded right now' : ''}>
+              {l}
+            </Pill>
+          ))}
+        </Pills>
+      </Section>
 
-        <div>
-          <CourseFinderFilterItem
-            label="Departments"
-            onClear={handleFilterClear('department', ['department'])}
-          />
-          <Form.Item name="department">
-            <Select
-              mode="multiple"
-              options={departmentOptions}
-              getPopupContainer={getFilterSelectPopupContainer}
-              placeholder="Type something..."
-              showArrow
-            />
-          </Form.Item>
-        </div>
+      <Section title="Department" active={deps.length > 0} onClear={() => f.set({ department: null })}>
+        <Select mode="multiple" value={deps} options={deptOptions} onChange={(v) => f.set({ department: v })} placeholder="Any department" optionFilterProp="label" getPopupContainer={getPopup} showArrow style={{ width: '100%' }} maxTagCount="responsive" />
+      </Section>
 
-        <div>
-          <CourseFinderFilterItem
-            label="Semesters"
-            onClear={handleFilterClear('semester', ['semester'])}
-          />
-          <Form.Item name="semester">
-            <Checkbox.Group
-              options={semesterOptions}
-              style={{ display: 'flex', gap: '1rem' }}
-            />
-          </Form.Item>
-        </div>
+      <Section title="Topic / domain" hint="Grouped from course titles and descriptions — a course can be in several" active={doms.length > 0} onClear={() => f.set({ domain: null })}>
+        <Pills>
+          {(meta?.domains ?? []).map((d) => (
+            <Pill key={d.slug} type="button" $on={doms.includes(d.slug)} onClick={() => f.toggleIn('domain', d.slug)}>
+              {d.name} <i>{d.count}</i>
+            </Pill>
+          ))}
+        </Pills>
+      </Section>
 
-        <CourseFinderFilterItem
-          label="Half semester only"
-          onClear={handleFilterClear('halfsem', ['halfsem'])}
-          content={
-            <Form.Item name="halfsem" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          }
-        />
+      <Section title="Instructor" active={profs.length > 0} onClear={() => f.set({ prof: null })}>
+        <Select mode="multiple" value={profs} options={profOptions} onChange={(v) => f.set({ prof: v })} placeholder="Search a professor…" optionFilterProp="label" getPopupContainer={getPopup} showArrow style={{ width: '100%' }} maxTagCount="responsive" />
+      </Section>
 
-        <div>
-          <CourseFinderFilterItem
-            label="Credits"
-            onClear={handleFilterClear('credits', [
-              'credits_min',
-              'credits_max',
-            ])}
-          />
-          <Form.Item name="credits">
-            <Slider
-              range
-              min={2}
-              max={9}
-              step={null}
-              marks={{
-                2: '<3',
-                3: '3',
-                4: '4',
-                5: '5',
-                6: '6',
-                7: '7',
-                8: '8',
-                9: '>8',
-              }}
-              tipFormatter={null}
-              style={{ marginRight: '1rem', marginLeft: '0.5rem' }}
-            />
-          </Form.Item>
-        </div>
-        <div>
-          <CourseFinderFilterItem
-            label="Slots"
-            onClear={handleFilterClear('slots', ['slots'])}
-          />
-          <Form.Item name="slots">
-            <Select
-              mode="multiple"
-              options={slotOptions}
-              placeholder="Select slots..."
-              getPopupContainer={getFilterSelectPopupContainer}
-              showArrow
-            />
-          </Form.Item>
-        </div>
-        <CourseFinderFilterItem
-          label={
-            <>
-              Avoid Slot Clash
-              <Tooltip title="When enabled, courses with slots that clash with your current timetable will be filtered out">
-                <InformationCircle
-                  size={16}
-                  style={{ marginLeft: '8px', cursor: 'help' }}
-                />
-              </Tooltip>
-            </>
-          }
-          onClear={handleFilterClear('avoid_slot_clash', [
-            'avoid_slot_clash',
-            'avoid_slots',
-          ])}
-          content={
-            <Form.Item name="avoid_slot_clash" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          }
-        />
-        <div>
-          <CourseFinderFilterItem
-            label="Tags"
-            onClear={handleFilterClear('tags', ['tags'])}
-          />
-          <Form.Item name="tags">
-            <Select
-              mode="multiple"
-              options={tagOptions}
-              placeholder="Select something..."
-              getPopupContainer={getFilterSelectPopupContainer}
-              showArrow
-            />
-          </Form.Item>
-        </div>
-      </Form>
-    </FilterFormRoot>
+      <Section title="Slot" hint="Courses meeting in any of the chosen slots" active={slots.length > 0} onClear={() => f.set({ slots: null })}>
+        <SlotGrid>
+          {(meta?.slots ?? []).filter((s) => /^\d+$/.test(s.slot)).map((s) => (
+            <Pill key={s.slot} type="button" $on={slots.includes(s.slot)} onClick={() => f.toggleIn('slots', s.slot)} $sq>
+              {s.slot}
+            </Pill>
+          ))}
+          {[['L', 'Labs'], ['X', 'X / Tut']].map(([v, l]) => (
+            <Pill key={v} type="button" $on={slots.includes(v)} onClick={() => f.toggleIn('slots', v)} $wide>
+              {l}
+            </Pill>
+          ))}
+        </SlotGrid>
+      </Section>
+
+      <Section title="Keep my days free" hint="Hide courses that have no division avoiding these days" active={free.length > 0} onClear={() => f.set({ free_days: null })}>
+        <Pills>
+          {DAYS.map((d) => (
+            <Pill key={d} type="button" $on={free.includes(d)} onClick={() => f.toggleIn('free_days', d)}>
+              {d}
+            </Pill>
+          ))}
+        </Pills>
+      </Section>
+
+      <Section title="Schedule">
+        <ToggleRow label="Fits my timetable" hint="No clash with courses already added" checked={f.get('avoid_slot_clash') === 'true'} onChange={(v) => f.set({ avoid_slot_clash: v ? 'true' : null, avoid_slots: null })} />
+        <ToggleRow label="No 8 AM classes" checked={f.get('no_8am') === 'true'} onChange={(v) => f.set({ no_8am: v ? 'true' : null })} />
+        <ToggleRow label="No classes after 5:30 PM" checked={f.get('no_late') === 'true'} onChange={(v) => f.set({ no_late: v ? 'true' : null })} />
+        <ToggleRow label="Has listed timings" hint="Hides projects and seminars without slots" checked={f.get('timed') === 'true'} onChange={(v) => f.set({ timed: v ? 'true' : null })} />
+      </Section>
+
+      <Section title="Credits" active={cmin !== 2 || cmax !== 9} onClear={() => f.set({ credits_min: null, credits_max: null })}>
+        <Slider range min={2} max={9} step={null} marks={CREDIT_MARKS} value={[cmin, cmax]} tipFormatter={null} onChange={([a, b]) => f.set({ credits_min: a !== 2 ? a : null, credits_max: b !== 9 ? b : null })} style={{ margin: '0.25rem 0.75rem 1.25rem 0.5rem' }} />
+      </Section>
+
+      <Section title="Course level" active={levels.length > 0} onClear={() => f.set({ level: null })}>
+        <Pills>
+          {(meta?.levels ?? []).map((l) => (
+            <Pill key={l.level} type="button" $on={levels.includes(String(l.level))} onClick={() => f.toggleIn('level', String(l.level))}>
+              {l.level}s <i>{l.count}</i>
+            </Pill>
+          ))}
+        </Pills>
+      </Section>
+
+      <Section title="Type" active={types.length > 0} onClear={() => f.set({ type: null })}>
+        <Pills>
+          {(meta?.types ?? []).map((t) => (
+            <Pill key={t.slug} type="button" $on={types.includes(t.slug)} onClick={() => f.toggleIn('type', t.slug)}>
+              {t.name} <i>{t.count}</i>
+            </Pill>
+          ))}
+        </Pills>
+      </Section>
+
+      <Section title="Other">
+        <ToggleRow label="Minor courses" hint="Has a Minor (M) division" checked={f.get('minor') === 'true'} onChange={(v) => f.set({ minor: v ? 'true' : null })} />
+        <ToggleRow label="Half-semester only" checked={f.get('halfsem') === 'true'} onChange={(v) => f.set({ halfsem: v ? 'true' : null })} />
+      </Section>
+    </Root>
   )
 }
 
 export default CourseFinderFilterForm
 
-/** Plain div so id + closest() always work (styled antd Form may not put id on a real DOM node). */
-const FilterFormRoot = styled.div`
-  position: relative;
-  min-height: 0;
+const Root = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.25rem 0.125rem 1rem;
+
+  .ant-select-selector {
+    min-height: 2.25rem;
+    color: ${({ theme }) => theme.textColor};
+    background: ${({ theme }) => theme.darksecondary} !important;
+    border: 1px solid transparent !important;
+    border-radius: 0.5rem !important;
+  }
+
+  .ant-select-selection-placeholder {
+    color: ${({ theme }) => theme.placeholder};
+  }
+
+  .ant-select-selection-item {
+    color: ${({ theme }) => theme.textColor};
+    background: ${({ theme }) => theme.secondary};
+    border: 0;
+  }
+
+  .ant-select-arrow,
+  .ant-select-selection-item-remove {
+    color: ${({ theme }) => theme.textColorInactive};
+  }
 `
 
-const FilterTitle = styled.span`
-  display: inline-block;
-  color: ${({ theme }) => theme.textColor};
-  font-weight: 500;
-  font-size: 0.875rem;
-`
+const Sec = styled.div``
 
-const CourseFinderFilterItemContainer = styled.h3`
+const SecHead = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 0.25rem;
+  margin-bottom: 0.5rem;
+  color: ${({ theme }) => theme.textColor};
+  font-weight: 600;
+  font-size: 0.875rem;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+  }
+`
+
+const ClearBtn = styled.button`
+  padding: 0;
+  color: ${({ theme }) => theme.primary};
+  font-size: 0.75rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+`
+
+const Pills = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+`
+
+const SlotGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.375rem;
+`
+
+const Pill = styled.button`
+  display: inline-flex;
+  grid-column: ${({ $wide }) => ($wide ? 'span 3' : 'auto')};
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  color: ${({ theme, $on }) => ($on ? theme.darksecondary : theme.textColor)};
+  font-weight: ${({ $on }) => ($on ? 600 : 400)};
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: left;
+  background: ${({ theme, $on }) => ($on ? theme.primary : theme.darksecondary)};
+  border: 1px solid ${({ theme, $on }) => ($on ? theme.primary : 'transparent')};
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background 120ms;
+
+  i {
+    font-style: normal;
+    opacity: 0.6;
+  }
+
+  &:hover {
+    border-color: ${({ theme }) => theme.primary};
+  }
+`
+
+const Row = styled.div`
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 0;
+  color: ${({ theme }) => theme.textColor};
+  font-size: 0.875rem;
+
+  small {
+    display: block;
+    color: ${({ theme }) => theme.textColorInactive};
+    font-size: 0.75rem;
+  }
 `

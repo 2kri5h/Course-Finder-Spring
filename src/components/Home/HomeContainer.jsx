@@ -418,17 +418,14 @@ const HomeContainer = () => {
       <MainContent>
         <HeaderRow>
           <div>
-            <WelcomeText>
-              Welcome back, {profile?.name?.split(' ')?.[0]}!
-            </WelcomeText>
-            <Subtitle>Here&apos;s everything you need for today</Subtitle>
+            <WelcomeText>Plan your Spring semester</WelcomeText>
+            <Subtitle>1,004 courses · clash-free timetable in minutes</Subtitle>
           </div>
           <SearchBar loading={loadingg} setLoading={setLoadingg} />
         </HeaderRow>
 
         <QuickActions />
         <CoursesThisSemester />
-        <TopReqCourses />
       </MainContent>
 
       <AsideContainer>
@@ -489,8 +486,9 @@ const HeaderRow = styled.div`
 
   @media (max-width: 768px) {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 1rem;
+    margin: 1rem 0 0;
   }
 `
 
@@ -525,7 +523,9 @@ const TabsRow = styled.div`
   flex-wrap: wrap;
 
   @media (max-width: 768px) {
-    justify-content: flex-start;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 0.5rem;
   }
 `
 
@@ -533,13 +533,9 @@ const TabsWrapper = styled.div`
   background-color: #000;
   border-radius: 10px 10px 0 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-height: 40px;
   height: auto;
-
-  @media (max-width: 600px) {
-    height: auto;
-  }
 `
 
 const Tab = styled.button`
@@ -553,9 +549,11 @@ const Tab = styled.button`
   cursor: pointer;
   transition: background-color 0.2s ease;
 
+  white-space: nowrap;
+
   @media (max-width: 600px) {
-    padding: 0.5rem 0.8rem;
-    font-size: 0.9rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
   }
 `
 

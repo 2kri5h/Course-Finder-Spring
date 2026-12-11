@@ -30,8 +30,12 @@ const PageContainerLayout = styled.div`
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - ${({ theme }) => theme.headerHeight});
-  padding: 0 0.75rem;
+  padding: 0 0.75rem calc(4.5rem + env(safe-area-inset-bottom));
   transition: margin 200ms ease-in;
+
+  @media ${device.min.md} {
+    padding-bottom: 0;
+  }
 
   ${({ disable, theme }) =>
     !disable.includes('menu') &&
