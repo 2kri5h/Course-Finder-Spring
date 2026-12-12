@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-import { toast } from 'components/shared'
+import { message } from 'antd'
 import { camelizeKeys, snakeizeKeys } from 'helpers'
 
 import mockAdapter from './mockServer'
@@ -39,9 +39,9 @@ APIInstance.interceptors.response.use(
 
     try {
       if (error.response.status === 401)
-        toast({ status: 'error', content: 'Please login again' })
+        message.error('Please login again')
     } catch (e) {
-      toast({ status: 'error', content: 'Server did not respond' })
+      message.error('Server did not respond')
     }
 
     return Promise.reject(error.message)
@@ -205,6 +205,19 @@ export const API = {
   profs: {
     list: async ({ params } = {}) => APIInstance.get('/professors', { params }),
     read: async ({ name }) => APIInstance.get(`/professors/${encodeURIComponent(name)}`),
+  },
+
+  backups: {
+    list: async () => APIInstance.get('/accounts/profile/backups'),
+    update: async ({ primary, id, action }) => APIInstance.put('/accounts/profile/backups', { primary, id, action }),
+  },
+
+  fits: {
+    check: async ({ codes }) => APIInstance.get('/fits', { params: { codes: codes.join(',') } }),
+  },
+
+  freeSlots: {
+    list: async () => APIInstance.get('/free-slots'),
   },
 
   timetableOrder: {

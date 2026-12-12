@@ -16,6 +16,8 @@ import { selectCurrentSemester } from 'store/courseSlice'
 import { device, fontSize } from 'styles/responsive'
 
 import CoursePageBreadcrumbs from './CoursePageBreadcrumbs'
+import { pushRecent } from 'config/localStore'
+
 import { CourseDivisions, CourseEligibility, CourseGradingHistory } from './CourseExtras'
 import CourseSlot from './CourseSlot'
 
@@ -101,6 +103,10 @@ const CPICutoff = ({ cutoff }) => {
 }
 
 const CoursePageContainer = ({ courseData, cutoffs }) => {
+  useEffect(() => {
+    pushRecent(courseData)
+  }, [courseData])
+
   const {
     code,
     title,

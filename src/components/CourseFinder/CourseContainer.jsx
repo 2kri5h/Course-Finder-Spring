@@ -1,6 +1,7 @@
 import { LoadingOutlined } from '@ant-design/icons'
-import { Adjustments, Search, X } from '@styled-icons/heroicons-outline'
-import { Drawer, Input, Select } from 'antd'
+import { Adjustments, Search, Star, X } from '@styled-icons/heroicons-outline'
+import { Drawer, Input, Popover, Select } from 'antd'
+import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { rgba } from 'polished'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -9,6 +10,7 @@ import styled, { createGlobalStyle } from 'styled-components/macro'
 
 import { Aside, CardSplitSkeleton, NotFoundSearch, Pagination, toast } from 'components/shared'
 import { API } from 'config/api'
+import { SAVED, useLocal } from 'config/localStore'
 import { useResponsive } from 'hooks'
 import { useSelector } from 'react-redux'
 import { selectAllTimetable } from 'store/userSlice'
@@ -118,6 +120,24 @@ const CourseFinderContainer = () => {
   }
 
   const chips = useActiveChips(f, meta)
+  const [saved, setSaved] = useLocal(SAVED, [])
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [saveName, setSaveName] = useState('')
+  const backupFor = f.get('backup_for')
+  const currentQuery = () => {
+    const qs = new URLSearchParams(window.location.search)
+    ;['p', 'backup_for'].forEach((k) => qs.delete(k))
+    return qs.toString()
+  }
+  const saveSearch = () => {
+    const name = saveName.trim() || chips.map((c) => c.label).slice(0, 3).join(', ') || f.get('q') || 'My search'
+    const query = currentQuery()
+    setSaved([{ id: Date.now(), name, query }, ...saved.filter((s) => s.query !== query)].slice(0, 12))
+    setSaveOpen(false)
+    setSaveName('')
+    toast({ status: 'success', content: `Saved “${name}” — find it here, on Home and in search (Ctrl K)`, key: 'saved' })
+  }
+  const canSave = chips.length > 0 || !!f.get('q') || !!f.get('sort')
   const page = parseInt(f.get('p'), 10) || 1
   const sort = f.get('sort') ?? ''
 
@@ -132,6 +152,35 @@ const CourseFinderContainer = () => {
 
   const results = (
     <>
+      {backupFor && (
+        <BackupBanner>
+          <div>
+            <b>Picking a backup for {backupFor}</b>
+            <span>Showing courses that would fit your timetable if {backupFor} were dropped. Tap “Add as backup” on any of them.</span>
+          </div>
+          <div className="acts">
+            <Link to="/timetable/week">Back to timetable</Link>
+            <button type="button" onClick={() => f.set({ backup_for: null })}>
+              Exit
+            </button>
+          </div>
+        </BackupBanner>
+      )}
+
+      {saved.length > 0 && (
+        <SavedRow>
+          <Star size="15" />
+          {saved.map((s) => (
+            <span key={s.id} className={currentQuery() === s.query ? 'on' : ''}>
+              <Link to={`/courses?${s.query}${backupFor ? `&backup_for=${encodeURIComponent(backupFor)}` : ''}`}>{s.name}</Link>
+              <button type="button" aria-label={`Delete ${s.name}`} onClick={() => setSaved(saved.filter((x) => x.id !== s.id))}>
+                <X size="12" />
+              </button>
+            </span>
+          ))}
+        </SavedRow>
+      )}
+
       <Toolbar ref={listTop}>
         <Count>
           {loading ? 'Searching…' : `${data.count.toLocaleString()} course${data.count === 1 ? '' : 's'}`}
@@ -163,6 +212,30 @@ const CourseFinderContainer = () => {
             Clear all
           </ClearLink>
         </ChipRow>
+      )}
+
+      {canSave && !saved.some((s) => s.query === currentQuery()) && (
+        <Popover
+          trigger="click"
+          visible={saveOpen}
+          onVisibleChange={setSaveOpen}
+          placement="bottomLeft"
+          content={
+            <SaveBox
+              onSubmit={(e) => {
+                e.preventDefault()
+                saveSearch()
+              }}
+            >
+              <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={chips.map((c) => c.label).slice(0, 3).join(', ') || 'Name this search'} maxLength={40} />
+              <button type="submit">Save</button>
+            </SaveBox>
+          }
+        >
+          <SaveLink type="button">
+            <Star size="14" /> Save this search
+          </SaveLink>
+        </Popover>
       )}
 
       <CardSplitSkeleton active={loading} />
@@ -502,5 +575,130 @@ const SheetStyles = createGlobalStyle`
   .filter-sheet .ant-drawer-content-wrapper {
     border-radius: 1rem 1rem 0 0;
     overflow: hidden;
+  }
+`
+
+const BackupBanner = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.875rem;
+  padding: 0.875rem 1rem;
+  color: ${({ theme }) => theme.textColor};
+  background: ${({ theme }) => rgba(theme.primary, 0.14)};
+  border: 1px solid ${({ theme }) => rgba(theme.primary, 0.45)};
+  border-radius: 0.75rem;
+
+  b {
+    display: block;
+    color: ${({ theme }) => theme.primary};
+  }
+
+  span {
+    color: ${({ theme }) => theme.textColorInactive};
+    font-size: 0.8125rem;
+  }
+
+  .acts {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .acts a {
+    font-size: 0.8125rem;
+  }
+
+  .acts button {
+    height: 2rem;
+    padding: 0 0.75rem;
+    color: ${({ theme }) => theme.textColor};
+    background: ${({ theme }) => theme.secondary};
+    border: 0;
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+`
+
+const SavedRow = styled.div`
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  margin: 0 0.25rem 0.5rem;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+  color: ${({ theme }) => theme.primary};
+  scrollbar-width: none;
+
+  > span {
+    display: inline-flex;
+    flex: none;
+    gap: 0.125rem;
+    align-items: center;
+    padding: 0.1875rem 0.25rem 0.1875rem 0.625rem;
+    background: ${({ theme }) => theme.secondary};
+    border: 1px solid transparent;
+    border-radius: 999px;
+  }
+
+  > span.on {
+    border-color: ${({ theme }) => theme.primary};
+  }
+
+  a {
+    color: ${({ theme }) => theme.textColor};
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    padding: 0.125rem;
+    color: ${({ theme }) => theme.textColorInactive};
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+`
+
+const SaveLink = styled.button`
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  margin: -0.375rem 0.25rem 0.875rem;
+  padding: 0;
+  color: ${({ theme }) => theme.primary};
+  font-size: 0.8125rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+`
+
+const SaveBox = styled.form`
+  display: flex;
+  gap: 0.375rem;
+
+  input {
+    width: 14rem;
+    height: 2rem;
+    padding: 0 0.625rem;
+    font-size: 0.875rem;
+    border: 1px solid #ccc;
+    border-radius: 0.375rem;
+    outline: none;
+  }
+
+  button {
+    height: 2rem;
+    padding: 0 0.75rem;
+    color: #fff;
+    font-weight: 600;
+    background: #6d5bd0;
+    border: 0;
+    border-radius: 0.375rem;
+    cursor: pointer;
   }
 `

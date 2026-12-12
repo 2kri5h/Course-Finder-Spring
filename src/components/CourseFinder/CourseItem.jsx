@@ -1,4 +1,4 @@
-import { ChevronDown, DocumentText, ExternalLink } from '@styled-icons/heroicons-outline'
+import { ChevronDown, DocumentText, ExternalLink, SwitchHorizontal as SwitchIcon } from '@styled-icons/heroicons-outline'
 import { Fragment, useState } from 'react'
 import { useLocation, Link } from 'react-router-dom'
 import styled from 'styled-components/macro'
@@ -8,6 +8,9 @@ import GradeStrip, { meanColor } from 'components/shared/GradeStrip'
 import { hash, coursePageUrl } from 'helpers'
 import { useColorPicker } from 'hooks'
 import { device, fontSize } from 'styles/responsive'
+
+import { toast } from 'components/shared'
+import { COMPARE, COMPARE_MAX, toggleCompare, useLocal } from 'config/localStore'
 
 import AddToTimetable from './AddToTimetable'
 
@@ -42,6 +45,9 @@ const slotLabel = (groups) => {
 const CourseItem = ({ courseData }) => {
   const colorPicker = useColorPicker()
   const [showDesc, setShowDesc] = useState(false)
+  const [cmp] = useLocal(COMPARE, [])
+  const location = useLocation()
+  const backupFor = location.pathname.startsWith('/courses') ? new URLSearchParams(location.search).get('backup_for') : null
   const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent, offered } = courseData
 
   const sched = scheduleLine(schedule)
@@ -112,8 +118,12 @@ const CourseItem = ({ courseData }) => {
             <ExternalLink size="16" /> <span>ASC</span>
           </GhostA>
         )}
+        <Ghost type="button" $on={cmp.some((c) => c.code === code)} onClick={() => toggleCompare(courseData, () => toast({ status: 'info', content: `You can compare up to ${COMPARE_MAX} courses — remove one first`, key: 'cmp' }))} title="Compare side by side">
+          <SwitchIcon size="16" />
+          <span className="hide-xs">{cmp.some((c) => c.code === code) ? 'Comparing' : 'Compare'}</span>
+        </Ghost>
         <Spacer />
-        <AddToTimetable course={courseData} />
+        <AddToTimetable course={courseData} backupFor={backupFor && backupFor !== code ? backupFor : null} />
       </Actions>
     </Card>
   )
@@ -304,6 +314,13 @@ const ghost = `
 
 const Ghost = styled.button`
   ${ghost}
+
+  @media (max-width: 400px) {
+    .hide-xs {
+      display: none;
+    }
+  }
+
   color: ${({ theme, $on }) => ($on ? theme.primary : theme.textColor)};
   background: ${({ theme }) => theme.darksecondary};
   border: 1px solid ${({ theme, $on }) => ($on ? theme.primary : 'transparent')};

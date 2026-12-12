@@ -1,14 +1,16 @@
-import React, { Suspense } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSelector } from 'react-redux';
 import { ThemeProvider } from 'styled-components/macro';
 
-import PopupModal from 'components/Popup/PopupModal';
+import CompareTray from 'components/Compare/CompareTray';
 import { GlobalStyles2, LoaderAnimation } from 'components/shared';
 import { AppRoutes } from 'routes';
 import { selectAuthLoading } from 'store/authSlice';
 import { selectTheme } from 'store/settingsSlice';
 import { themes, GlobalStyles } from 'styles';
+
+const CommandPalette = lazy(() => import('components/CommandPalette/CommandPalette'));
 
 import './index.css';
 
@@ -39,6 +41,10 @@ const App = () => {
         <Suspense fallback={<LoaderAnimation fixed />}>
           <AppRoutes />
         </Suspense>
+        <Suspense fallback={null}>
+          <CommandPalette />
+        </Suspense>
+        <CompareTray />
       </ThemeProvider>
  
   );

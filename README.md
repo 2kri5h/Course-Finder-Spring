@@ -16,6 +16,11 @@ Spring 2026–27 ASC course list. No login, no server.
 - Professors page: what each professor teaches now and how their past courses were graded
 - "Usually offered" pattern (Spring only / both semesters / usually Autumn / new) from the 2022–26 record
 - Past semesters: browse every course that ran in any semester since Autumn 2022, with professors and grading
+- Quick search (Ctrl K, `/`, or the search icon on mobile): jump to any course, professor, page or saved search
+- Recently viewed courses and saved searches on Home
+- Compare up to 4 courses side by side (slot, timing, fit with your timetable, grades, seats, consent, prerequisites)
+- Backups per timetable course: "Find backup" shows only courses that fit if that course is dropped; one-tap swap; backups included in the pre-reg list
+- "Fill a free slot": lists your empty slots and how many courses fit each
 - Pre-registration priority: reorder timetable courses, copy the list or download CSV
 - Filters for average grade, grading history, instructor consent and prerequisites; grade-weighted sorting
 

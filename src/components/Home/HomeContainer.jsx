@@ -1,4 +1,5 @@
 import axios from 'axios'
+import RecentlyViewed from './RecentlyViewed'
 import React, { useState, useCallback, useEffect } from 'react'
 // import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { useSelector } from 'react-redux'
@@ -425,6 +426,7 @@ const HomeContainer = () => {
         </HeaderRow>
 
         <QuickActions />
+        <RecentlyViewed />
         <CoursesThisSemester />
       </MainContent>
 

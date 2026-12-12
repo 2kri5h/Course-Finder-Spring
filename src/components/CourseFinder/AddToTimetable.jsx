@@ -15,15 +15,65 @@ const fmt = (meets) => {
 }
 
 // Add / remove a course (one division) from the timetable, with clash feedback.
-const AddToTimetable = ({ course, block = false }) => {
+const AddToTimetable = ({ course, block = false, backupFor = null }) => {
   const dispatch = useDispatch()
   const mine = useSelector(selectAllTimetable)
   const [busy, setBusy] = useState(false)
+  const [doneBackup, setDoneBackup] = useState(false)
   const items = course.semester?.[0]?.timetable ?? []
   const schedule = course.schedule ?? []
   const selected = items.find((t) => mine.includes(t.id))
 
   if (!items.length) return null
+
+  if (backupFor) {
+    const addBackup = async (item) => {
+      try {
+        setBusy(true)
+        await API.backups.update({ primary: backupFor, id: item.id, action: 'add' })
+        setDoneBackup(true)
+        toast({ status: 'success', content: `${course.code} saved as a backup for ${backupFor}` })
+      } catch (e) {
+        toast({ status: 'error', content: String(e) })
+      }
+      setBusy(false)
+    }
+    if (doneBackup)
+      return (
+        <Btn $on $block={block} disabled>
+          <Check size="16" /> Backup for {backupFor}
+        </Btn>
+      )
+    if (items.length === 1)
+      return (
+        <Btn $block={block} disabled={busy} onClick={() => addBackup(items[0])}>
+          <Calendar size="16" /> Add as backup
+        </Btn>
+      )
+    return (
+      <Dropdown
+        trigger={['click']}
+        placement="bottomRight"
+        overlay={
+          <Menu theme="dark">
+            {items.map((it, i) => (
+              <Menu.Item key={it.id} onClick={() => addBackup(it)}>
+                <MenuRow>
+                  <b>{it.division}</b>
+                  <span>{[...it.lectureSlots, ...it.tutorialSlots].join(', ') || '—'}</span>
+                  <small>{fmt(schedule[i]?.meets ?? [])}</small>
+                </MenuRow>
+              </Menu.Item>
+            ))}
+          </Menu>
+        }
+      >
+        <Btn $block={block} disabled={busy}>
+          <Calendar size="16" /> Add as backup <ChevronDown size="14" />
+        </Btn>
+      </Dropdown>
+    )
+  }
 
   const add = async (item) => {
     try {

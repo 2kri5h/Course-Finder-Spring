@@ -2,7 +2,10 @@ import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
+import { Search } from '@styled-icons/heroicons-outline'
+
 import { ReactComponent as ResoBinLogo } from 'assets/svgs/logo.svg'
+import { openPalette } from 'config/localStore'
 import { Divider, ResoBinText } from 'components/shared'
 import { displayYear } from 'helpers'
 import { useResponsive } from 'hooks'
@@ -20,15 +23,22 @@ const Header = () => {
           <ResoBinLogo width="26" alt="logo" />
           <span>Course Finder</span>
         </MobileBrand>
-        {latestSemester && <MobileTerm>{latestSemester.season} {displayYear(latestSemester)}</MobileTerm>}
+        <MobileRight>
+          {latestSemester && <MobileTerm>{latestSemester.season} {displayYear(latestSemester)}</MobileTerm>}
+          <IconBtn type="button" aria-label="Search" onClick={openPalette}>
+            <Search size="20" />
+          </IconBtn>
+        </MobileRight>
       </Container>
     )
 
   return (
     <Container>
-      <LogoContainer to="/">
-        <ResoBinLogo width="32" alt="logo" />
-      </LogoContainer>
+      <SearchTrigger type="button" onClick={openPalette}>
+        <Search size="16" />
+        <span>Search courses, professors, pages…</span>
+        <kbd>Ctrl K</kbd>
+      </SearchTrigger>
 
       {!isMobile && latestSemester && (
         <>
@@ -114,4 +124,53 @@ const Term = styled.span`
   text-align: center;
   text-transform: uppercase;
   opacity: 0.8;
+`
+
+const SearchTrigger = styled.button`
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  width: min(30rem, 42vw);
+  height: 2.125rem;
+  padding: 0 0.5rem 0 0.75rem;
+  color: ${({ theme }) => theme.textColorInactive};
+  font-size: 0.8125rem;
+  background: ${({ theme }) => theme.secondary};
+  border: 1px solid ${({ theme }) => theme.dividerColor};
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: border-color 120ms;
+
+  span {
+    flex: 1;
+    text-align: left;
+  }
+
+  kbd {
+    font-size: 0.6875rem;
+  }
+
+  &:hover {
+    color: ${({ theme }) => theme.textColor};
+    border-color: ${({ theme }) => theme.primary};
+  }
+`
+
+const MobileRight = styled.div`
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+`
+
+const IconBtn = styled.button`
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: ${({ theme }) => theme.textColor};
+  background: ${({ theme }) => theme.secondary};
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
 `

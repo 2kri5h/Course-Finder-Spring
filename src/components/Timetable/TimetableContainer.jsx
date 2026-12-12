@@ -43,6 +43,7 @@ import ExamPlanner from './eplanner_Exam'
 import PersonalPlanner from './eplanner_personal'
 import ReminderPlanner from './eplanner_reminder'
 import SlotPicker from './SlotPicker'
+import { BackupPanel, FreeSlotFinder } from './TimetableExtras'
 import EplannerAPI from './eplannerAPI'
 import TimetableDownloadLink from './TimetableDownloadLink'
 import TimetableSearch from './TimetableSearch'
@@ -288,6 +289,33 @@ const TimetableContainer = () => {
     else setLoading(true)
   }, [fetchUserTimetable, semesterList, semIdx])
 
+  // backups for each timetable course
+  const [backups, setBackups] = useState([])
+  useEffect(() => {
+    API.backups.list().then((b) => setBackups(b || [])).catch(() => {})
+  }, [courseTimetableList])
+  const backupsOf = (code) => backups.find((b) => b.primary === code)?.backups ?? []
+  const swapBackup = (primary) => async (b) => {
+    const old = courseTimetableList.find((t) => t.course === primary)
+    try {
+      await API.backups.update({ primary, id: b.id, action: 'swap' })
+      if (old) dispatch(updateTimetable(old.id))
+      dispatch(updateTimetable(b.id))
+      toast({ status: b.clashesWith.length ? 'warning' : 'success', content: `Swapped in ${b.course} for ${primary}${b.clashesWith.length ? ` — clashes with ${b.clashesWith.join(', ')}` : ''}. ${primary} is now its backup.` })
+      fetchUserTimetable(semesterList[semIdx])
+    } catch (e) {
+      toast({ status: 'error', content: String(e) })
+    }
+  }
+  const removeBackup = (primary) => async (b) => {
+    try {
+      const res = await API.backups.update({ primary, id: b.id, action: 'remove' })
+      setBackups(res || [])
+    } catch (e) {
+      toast({ status: 'error', content: String(e) })
+    }
+  }
+
   const handleClickPrev = () => {
     if (currentView === 'Day') {
       setCurrentDate(currentDate.clone().subtract(1, 'day'))
@@ -349,7 +377,10 @@ const TimetableContainer = () => {
   const copyPrereg = async () => {
     const rows = preregRows()
     if (!rows.length) return toast({ status: 'info', content: 'Your timetable is empty' })
-    const txt = `${rows.map((r) => `${r.n}. ${r.code} — ${r.title}${r.division !== 'Main' ? ` (${r.division})` : ''} · slot ${r.slots || '—'} · ${r.credits} cr`).join('\n')}\nTotal: ${rows.reduce((s, r) => s + (+r.credits || 0), 0)} credits`
+    const txt = `${rows.map((r) => {
+      const bk = backupsOf(r.code)
+      return `${r.n}. ${r.code} — ${r.title}${r.division !== 'Main' ? ` (${r.division})` : ''} · slot ${r.slots || '—'} · ${r.credits} cr${bk.length ? `\n     backups: ${bk.map((b) => `${b.course}${b.clashesWith.length ? ' (clashes)' : ''}`).join(', ')}` : ''}`
+    }).join('\n')}\nTotal: ${rows.reduce((s, r) => s + (+r.credits || 0), 0)} credits`
     try {
       await navigator.clipboard.writeText(txt)
       toast({ status: 'success', content: 'Priority list copied — paste it next to ASC pre-registration' })
@@ -363,7 +394,7 @@ const TimetableContainer = () => {
     const rows = preregRows()
     if (!rows.length) return toast({ status: 'info', content: 'Your timetable is empty' })
     const esc = (v) => `"${String(v).replace(/"/g, '""')}"`
-    const csv = [['Priority', 'Code', 'Title', 'Division', 'Slots', 'Credits'], ...rows.map((r) => [r.n, r.code, r.title, r.division, r.slots, r.credits])].map((r) => r.map(esc).join(',')).join('\n')
+    const csv = [['Priority', 'Code', 'Title', 'Division', 'Slots', 'Credits', 'Backups'], ...rows.map((r) => [r.n, r.code, r.title, r.division, r.slots, r.credits, backupsOf(r.code).map((b) => b.course).join(' / ')])].map((r) => r.map(esc).join(',')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = 'spring-2027-preregistration.csv'
@@ -873,6 +904,7 @@ const TimetableContainer = () => {
   const dateString = getDateDisplay(currentDate)
   return (
     <>
+      <FreeSlotFinder refreshKey={courseTimetableList.map((x) => x.id).join(',')} />
       <TimetablePageHeadingWrapper>
         <PageHeading>
           <PageTitle>Timetable</PageTitle>
@@ -982,7 +1014,10 @@ const TimetableContainer = () => {
           <div className="list">
             {!loading &&
               courseTimetableList.map(({ id, course, division }, i) => (
-                <TimetableAsideItem key={id} course={coursedata[course]} division={division} handleRemove={removeFromTimetable(id)} loading={loading} index={i} total={courseTimetableList.length} onMove={moveItem} />
+                <div key={id}>
+                  <TimetableAsideItem course={coursedata[course]} division={division} handleRemove={removeFromTimetable(id)} loading={loading} index={i} total={courseTimetableList.length} onMove={moveItem} />
+                  <BackupPanel primary={course} backups={backupsOf(course)} onSwap={swapBackup(course)} onRemove={removeBackup(course)} />
+                </div>
               ))}
           </div>
         </MobileSummary>
@@ -1014,16 +1049,18 @@ const TimetableContainer = () => {
         <AsideList>
           {!loading &&
             courseTimetableList.map(({ id, course, division }, i) => (
-              <TimetableAsideItem
-                key={id}
-                course={coursedata[course]}
-                division={division}
-                handleRemove={removeFromTimetable(id)}
-                loading={loading}
-                index={i}
-                total={courseTimetableList.length}
-                onMove={moveItem}
-              />
+              <div key={id}>
+                <TimetableAsideItem
+                  course={coursedata[course]}
+                  division={division}
+                  handleRemove={removeFromTimetable(id)}
+                  loading={loading}
+                  index={i}
+                  total={courseTimetableList.length}
+                  onMove={moveItem}
+                />
+                <BackupPanel primary={course} backups={backupsOf(course)} onSwap={swapBackup(course)} onRemove={removeBackup(course)} />
+              </div>
             ))}
         </AsideList>
       </Aside>

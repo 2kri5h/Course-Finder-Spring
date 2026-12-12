@@ -62,9 +62,9 @@ let loading = null
 const store = {
   get() {
     try {
-      return { timetable: [], favorites: [], exams: [], personals: [], reminders: [], ...JSON.parse(localStorage.getItem(LS) || '{}') }
+      return { timetable: [], favorites: [], exams: [], personals: [], reminders: [], backups: {}, ...JSON.parse(localStorage.getItem(LS) || '{}') }
     } catch (e) {
-      return { timetable: [], favorites: [], exams: [], personals: [], reminders: [] }
+      return { timetable: [], favorites: [], exams: [], personals: [], reminders: [], backups: {} }
     }
   },
   set(v) {
@@ -202,12 +202,12 @@ const pub = (c, fields) => {
 }
 
 // real meeting times of every section in the user's timetable
-function myMeets() {
+function myMeets(excludeCode) {
   const s = store.get()
   const out = []
   s.timetable.forEach((id) => {
     const t = db.ttById[id]
-    if (!t) return
+    if (!t || t.course === excludeCode) return
     const c = db.byCode[t.course]
     const idx = c.semester[0].timetable.findIndex((x) => x.id === id)
     ;(c._meets[idx] || []).forEach((m) => out.push({ ...m, half: t.half, code: c.code }))
@@ -215,6 +215,30 @@ function myMeets() {
   return out
 }
 const halfOk = (a, b) => !a || !b || a === b
+// meets of one timetable entry (by id)
+const meetsOf = (id) => {
+  const t = db.ttById[id]
+  if (!t) return []
+  const c = db.byCode[t.course]
+  const idx = c.semester[0].timetable.findIndex((x) => x.id === id)
+  return c._meets[idx] || []
+}
+
+// backups: { primaryCourseCode: [ttId, ...] }
+function backupView() {
+  const s = store.get()
+  const out = []
+  Object.entries(s.backups || {}).forEach(([code, ids]) => {
+    if (!s.timetable.some((id) => db.ttById[id]?.course === code)) return
+    const mine = myMeets(code)
+    out.push({ primary: code, backups: ids.map((id) => db.ttById[id]).filter(Boolean).map((t) => {
+      const c = db.byCode[t.course]
+      const cl = clashes(meetsOf(t.id), t.half, mine)
+      return { id: t.id, course: t.course, title: c.title, credits: c.credits, division: t.division, slots: [...t.lectureSlots, ...t.tutorialSlots], clashesWith: cl }
+    }) })
+  })
+  return out
+}
 const clashes = (meets, half, mine) =>
   [...new Set(mine.filter((y) => halfOk(half, y.half) && meets.some((x) => x.d === y.d && x.a < y.b && y.a < x.b)).map((y) => y.code))]
 
@@ -246,9 +270,12 @@ function listCourses(params = {}) {
       let sc = 0
       if (c.code.toLowerCase().startsWith(qc)) sc += 100
       for (const t of toks) {
-        if (c._hay.includes(t)) sc += 20
-        else if (c._ins.includes(t)) sc += 10
-        else if (params.search_fields !== 'code' && c._desc.includes(t)) sc += 3
+        // short tokens (e.g. "ml") must start a word, so they don't match inside names
+        const re = t.length < 4 ? new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) : null
+        const has = (s) => (re ? re.test(s) : s.includes(t))
+        if (has(c._hay) || c.code.toLowerCase().startsWith(t)) sc += 20
+        else if (has(c._ins)) sc += 10
+        else if (params.search_fields !== 'code' && has(c._desc)) sc += 3
         else return false
       }
       scored.set(c.code, sc)
@@ -290,9 +317,10 @@ function listCourses(params = {}) {
   const free = csv(params.free_days)
   const no8 = params.no_8am === 'true'
   const noLate = params.no_late === 'true'
-  const avoid = params.avoid_slot_clash === 'true' || !!params.avoid_slots || params.sort === 'fits'
+  const backupFor = params.backup_for ? String(params.backup_for) : ''
+  const avoid = params.avoid_slot_clash === 'true' || !!params.avoid_slots || params.sort === 'fits' || !!backupFor
   if (free.length || no8 || noLate || avoid) {
-    const mine = avoid ? myMeets() : []
+    const mine = avoid ? myMeets(backupFor || undefined) : []
     const mineCodes = new Set(mine.map((m) => m.code))
     list = list.filter((c) => {
       if (avoid && (mineCodes.has(c.code) || store.get().timetable.some((id) => db.ttById[id]?.course === c.code))) return false
@@ -411,7 +439,9 @@ async function route(method, url, params, body) {
       const s2 = store.get(); if (!s2.timetable.includes(id)) s2.timetable.push(id); store.set(s2)
       return { clashes: clash }
     }
+    const gone = db.ttById[id]?.course
     s.timetable = s.timetable.filter((x) => x !== id)
+    if (gone && !s.timetable.some((x) => db.ttById[x]?.course === gone) && s.backups) delete s.backups[gone]
     store.set(s); return {}
   }
   if ((m = path.match(/^\/accounts\/profile\/courses\/([^/]+)\/favorite$/))) {
@@ -453,6 +483,71 @@ async function route(method, url, params, body) {
       count: list.length,
       results: list.slice((p - 1) * size, p * size),
     }
+  }
+  if (path === '/accounts/profile/backups') {
+    const s = store.get()
+    s.backups = s.backups || {}
+    if (method === 'get') return backupView()
+    const { primary, id, action } = body || {}
+    const list = (s.backups[primary] || []).filter((x) => x !== +id)
+    if (action === 'add') {
+      if (db.ttById[+id] && db.ttById[+id].course !== primary) s.backups[primary] = [...list, +id]
+    } else if (action === 'remove') {
+      s.backups[primary] = list
+    } else if (action === 'swap') {
+      const pIdx = s.timetable.findIndex((x) => db.ttById[x]?.course === primary)
+      const t = db.ttById[+id]
+      if (pIdx >= 0 && t) {
+        const oldId = s.timetable[pIdx]
+        // drop any other division of the incoming course already in the timetable
+        s.timetable = s.timetable.filter((x, i) => i === pIdx || db.ttById[x]?.course !== t.course)
+        const at = s.timetable.findIndex((x) => x === oldId)
+        s.timetable[at] = t.id
+        const rest = (s.backups[primary] || []).filter((x) => x !== t.id)
+        delete s.backups[primary]
+        s.backups[t.course] = [oldId, ...rest, ...((s.backups[t.course] || []).filter((x) => x !== oldId))]
+      }
+    }
+    store.set(s)
+    return backupView()
+  }
+  if (path === '/fits') {
+    const codes = csv(params?.codes).map(normCode)
+    const s = store.get()
+    return codes.map((code) => {
+      const c = db.byCode[code]
+      if (!c) return { code, missing: true }
+      const inTimetable = s.timetable.some((id) => db.ttById[id]?.course === c.code)
+      const mine = myMeets(c.code)
+      let best = null
+      c._meets.forEach((ms, i) => {
+        const cl = clashes(ms, c.semester[0].timetable[i].half, mine)
+        if (!best || cl.length < best.length) best = cl
+      })
+      return { code: c.code, inTimetable, clashesWith: best || [] }
+    })
+  }
+  if (path === '/free-slots') {
+    const mine = myMeets()
+    const groups = {}
+    db.courses.forEach((c) => c._meets.forEach((ms) => ms.forEach((m) => {
+      const g = /^\d/.test(m.l) ? m.l.replace(/[A-Z]$/, '') : m.l
+      if (!/^\d+$/.test(g) && !/^L\d$/.test(g)) return
+      const key = `${m.l}|${m.d}|${m.a}|${m.b}`
+      const slot = ((groups[g] ??= {})[key] ??= { d: m.d, a: m.a, b: m.b, l: m.l, n: 0 })
+      slot.n += 1
+    })))
+    const fmtT = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+    return Object.entries(groups).map(([g, obj]) => {
+      // canonical meetings per label = most common; keep unique day/label combos
+      const byLabel = {}
+      Object.values(obj).forEach((m) => { (byLabel[m.l] ??= []).push(m) })
+      const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const meets = Object.values(byLabel).map((arr) => arr.sort((x, y) => y.n - x.n)[0]).sort((x, y) => DAYS.indexOf(x.d) - DAYS.indexOf(y.d))
+      const busy = meets.filter((m) => mine.some((y) => y.d === m.d && m.a < y.b && y.a < m.b))
+      const fitting = listCourses({ slots: g, avoid_slot_clash: 'true' }).length
+      return { slot: g, times: meets.map((m) => `${m.d} ${fmtT(m.a)}`).join(', '), free: busy.length === 0, partly: busy.length > 0 && busy.length < meets.length, fitting }
+    }).sort((a, b) => (/^\d/.test(a.slot) ? +a.slot : 100 + +a.slot.slice(1)) - (/^\d/.test(b.slot) ? +b.slot : 100 + +b.slot.slice(1)))
   }
   if (path === '/accounts/profile/timetable-order') {
     const s = store.get()
