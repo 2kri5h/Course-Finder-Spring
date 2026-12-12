@@ -10,6 +10,8 @@ import styled, { createGlobalStyle } from 'styled-components/macro'
 import { Aside, CardSplitSkeleton, NotFoundSearch, Pagination, toast } from 'components/shared'
 import { API } from 'config/api'
 import { useResponsive } from 'hooks'
+import { useSelector } from 'react-redux'
+import { selectAllTimetable } from 'store/userSlice'
 import { device } from 'styles/responsive'
 
 import CourseItem from './CourseItem'
@@ -18,6 +20,7 @@ import CourseFinderFilterForm, { filterKeys, useFilterMeta, useFilters } from '.
 const PAGE = 20
 const SORTS = [
   { value: '', label: 'Best match' },
+  { value: 'fits', label: 'No clash with my timetable' },
   { value: 'code', label: 'Course code' },
   { value: 'title', label: 'Title A–Z' },
   { value: 'credits_desc', label: 'Credits: high to low' },
@@ -52,6 +55,7 @@ const useActiveChips = (f, meta) => {
     ['halfsem', 'Half-sem'],
   ]
   flags.forEach(([k, l]) => f.get(k) === 'true' && chips.push({ key: k, label: l, clear: () => f.set({ [k]: null }) }))
+  if (f.get('sort') === 'fits' && f.get('avoid_slot_clash') !== 'true') chips.push({ key: 'sortfits', label: 'No clash with my timetable', clear: () => f.set({ sort: null }) })
   return chips
 }
 
@@ -64,6 +68,14 @@ const CourseFinderContainer = () => {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState(f.get('q') ?? '')
   const [sheet, setSheet] = useState(false)
+  const mineRedux = useSelector(selectAllTimetable).length
+  const mineCount = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('cf-resobin-v1') || '{}').timetable?.length || mineRedux
+    } catch (e) {
+      return mineRedux
+    }
+  })()
   const listTop = useRef(null)
   const searchTimer = useRef(null)
 
@@ -119,9 +131,14 @@ const CourseFinderContainer = () => {
         </Count>
         <SortSelect
           value={sort}
-          onChange={(v) => f.set({ sort: v })}
+          onChange={(v) => {
+            f.set({ sort: v })
+            if (v === 'fits' && !mineCount) toast({ status: 'info', content: 'Add courses to your timetable first — then this hides everything that clashes', key: 'fits' })
+          }}
           options={SORTS}
           dropdownMatchSelectWidth={false}
+          dropdownClassName="cf-dark-dropdown"
+          placement="bottomRight"
           bordered={false}
           getPopupContainer={(t) => t.parentNode}
         />
@@ -320,6 +337,7 @@ const Toolbar = styled.div`
 
 const Count = styled.h2`
   margin: 0;
+  white-space: nowrap;
   color: ${({ theme }) => theme.primary};
   font-weight: 700;
   font-size: 1.25rem;
@@ -327,6 +345,12 @@ const Count = styled.h2`
 
 const SortSelect = styled(Select)`
   min-width: 9.5rem;
+  max-width: 60%;
+
+  .ant-select-selection-item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   color: ${({ theme }) => theme.textColorInactive};
   text-align: right;
 
@@ -413,6 +437,31 @@ const CardTransition = styled.div`
 `
 
 const SheetStyles = createGlobalStyle`
+  .cf-dark-dropdown {
+    padding: 0.375rem;
+    background: ${({ theme }) => theme.secondary};
+    border: 1px solid ${({ theme }) => theme.dividerColor};
+    border-radius: 0.75rem;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  }
+
+  .cf-dark-dropdown .ant-select-item {
+    padding: 0.5rem 0.75rem;
+    color: ${({ theme }) => theme.textColor};
+    font-size: 0.875rem;
+    border-radius: 0.5rem;
+  }
+
+  .cf-dark-dropdown .ant-select-item-option-active:not(.ant-select-item-option-selected) {
+    background: ${({ theme }) => theme.darksecondary};
+  }
+
+  .cf-dark-dropdown .ant-select-item-option-selected {
+    color: ${({ theme }) => theme.darksecondary};
+    font-weight: 600;
+    background: ${({ theme }) => theme.primary};
+  }
+
   .filter-sheet .ant-drawer-content {
     background: ${({ theme }) => theme.secondary};
     border-radius: 1rem 1rem 0 0;

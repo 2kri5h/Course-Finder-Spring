@@ -113,7 +113,7 @@ const CourseFinderFilterForm = () => {
       </Section>
 
       <Section title="Department" active={deps.length > 0} onClear={() => f.set({ department: null })}>
-        <Select mode="multiple" value={deps} options={deptOptions} onChange={(v) => f.set({ department: v })} placeholder="Any department" optionFilterProp="label" getPopupContainer={getPopup} showArrow style={{ width: '100%' }} maxTagCount="responsive" />
+        <Select mode="multiple" value={deps} options={deptOptions} onChange={(v) => f.set({ department: v })} placeholder="Any department" optionFilterProp="label" getPopupContainer={getPopup} dropdownClassName="cf-dark-dropdown" showArrow style={{ width: '100%' }} maxTagCount="responsive" />
       </Section>
 
       <Section title="Topic / domain" hint="Grouped from course titles and descriptions — a course can be in several" active={doms.length > 0} onClear={() => f.set({ domain: null })}>
@@ -127,7 +127,7 @@ const CourseFinderFilterForm = () => {
       </Section>
 
       <Section title="Instructor" active={profs.length > 0} onClear={() => f.set({ prof: null })}>
-        <Select mode="multiple" value={profs} options={profOptions} onChange={(v) => f.set({ prof: v })} placeholder="Search a professor…" optionFilterProp="label" getPopupContainer={getPopup} showArrow style={{ width: '100%' }} maxTagCount="responsive" />
+        <Select mode="multiple" value={profs} options={profOptions} onChange={(v) => f.set({ prof: v })} placeholder="Search a professor…" optionFilterProp="label" getPopupContainer={getPopup} dropdownClassName="cf-dark-dropdown" showArrow style={{ width: '100%' }} maxTagCount="responsive" />
       </Section>
 
       <Section title="Slot" hint="Courses meeting in any of the chosen slots" active={slots.length > 0} onClear={() => f.set({ slots: null })}>

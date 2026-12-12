@@ -243,7 +243,7 @@ function listCourses(params = {}) {
   const free = csv(params.free_days)
   const no8 = params.no_8am === 'true'
   const noLate = params.no_late === 'true'
-  const avoid = params.avoid_slot_clash === 'true' || !!params.avoid_slots
+  const avoid = params.avoid_slot_clash === 'true' || !!params.avoid_slots || params.sort === 'fits'
   if (free.length || no8 || noLate || avoid) {
     const mine = avoid ? myMeets() : []
     const mineCodes = new Set(mine.map((m) => m.code))
@@ -265,7 +265,7 @@ function listCourses(params = {}) {
     list = list.filter((c) => c._meets.some((ms) => ms.some((m) => m.d === day && m.a < tmin + 30 && tmin < m.b)))
   }
 
-  const sort = params.sort || (scored ? 'relevance' : 'code')
+  const sort = (params.sort !== 'fits' && params.sort) || (scored ? 'relevance' : 'code')
   const byCode = (a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })
   const sorters = {
     relevance: (a, b) => (scored ? scored.get(b.code) - scored.get(a.code) : 0) || byCode(a, b),
