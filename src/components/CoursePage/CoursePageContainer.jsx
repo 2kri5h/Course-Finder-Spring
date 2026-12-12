@@ -1,3 +1,4 @@
+import { Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
@@ -15,6 +16,7 @@ import { selectCurrentSemester } from 'store/courseSlice'
 import { device, fontSize } from 'styles/responsive'
 
 import CoursePageBreadcrumbs from './CoursePageBreadcrumbs'
+import { CourseDivisions, CourseEligibility, CourseGradingHistory } from './CourseExtras'
 import CourseSlot from './CourseSlot'
 
 const CourseProfessors = ({ semester }) => {
@@ -160,7 +162,7 @@ const CoursePageContainer = ({ courseData, cutoffs }) => {
       }
     }
     fetchReviews()
-    setActiveKey(location.hash.split('#')[1] ?? 'reviews')
+    setActiveKey(location.hash.split('#')[1] || 'grading')
   }, [location.hash])
 
   return (
@@ -184,7 +186,9 @@ const CoursePageContainer = ({ courseData, cutoffs }) => {
 
               <Divider margin="0.25rem 0" />
 
-              <p>{description || 'Not available'}</p>
+              <Typography.Paragraph ellipsis={{ rows: 6, expandable: true, symbol: 'Show more' }} style={{ color: 'inherit', marginBottom: 0 }}>
+                {description || 'Not available'}
+              </Typography.Paragraph>
             </CourseInfo>
 
             <Divider margin="0.75rem 0" />
@@ -201,26 +205,19 @@ const CoursePageContainer = ({ courseData, cutoffs }) => {
           <Container>
             <Tabs
               tabheight="2.25rem"
-              tabwidth="7.5rem"
+              tabwidth={typeof window !== 'undefined' && window.innerWidth < 600 ? '6.25rem' : '9.5rem'}
               animated
               activeKey={activeKey}
               onChange={handleTabChange}
             >
-              <Tabs.TabPane
-                key="reviews"
-                tab={allRevCount ? `Reviews (${allRevCount})` : `Reviews`}
-              >
-                <CourseReviewContainer />
+              <Tabs.TabPane key="grading" tab={courseData.grade?.mean != null ? `Grading ${courseData.grade.mean.toFixed(1)}` : 'Grading'}>
+                <CourseGradingHistory course={courseData} />
               </Tabs.TabPane>
-
-              <Tabs.TabPane
-                key="resources"
-                tab={allResCount ? `Resources (${allResCount})` : `Resources`}
-              >
-                <CourseResourceContainer />
+              <Tabs.TabPane key="eligibility" tab="Eligibility">
+                <CourseEligibility course={courseData} />
               </Tabs.TabPane>
-              <Tabs.TabPane key="grading" tab="Gradings">
-                <CourseGradingContainer />
+              <Tabs.TabPane key="divisions" tab={`Divisions (${courseData.schedule?.length ?? 0})`}>
+                <CourseDivisions course={courseData} />
               </Tabs.TabPane>
             </Tabs>
           </Container>

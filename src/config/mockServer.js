@@ -126,7 +126,7 @@ async function loadDB() {
           isMinor: !!c.m,
           type: c.t,
           level: c.lv,
-          category: [],
+          category: c.e?.category ? String(c.e.category).replace(/\.$/, '') : null,
           ascUrl: c.url,
           workload: { lecture: c.L || 0, tutorial: c.T || 0, selfstudy: 0, practical: c.P || 0 },
           workloadIgnore: false,
@@ -144,6 +144,9 @@ async function loadDB() {
           slotGroups: [...new Set(c.s.flatMap((s) => s.meets.map((m) => (/^\d/.test(m[1]) ? m[1].replace(/[A-Z]$/, '') : m[1]))))],
           schedule: c.s.map((s, i) => ({ id: timetable[i].id, division: timetable[i].division, meets: s.meets.map(([d, l, a, b]) => ({ day: d, slot: l, start: a, end: b })), rooms: s.rooms, instructors: s.ins, limit: s.lim, half: s.term || '' })),
           regLimit: Math.max(0, ...c.s.map((s) => s.lim || 0)),
+          grade: c.g ? { mean: c.g.m, students: c.g.n, runs: c.g.r, dist: c.g.d, last: c.g.last } : null,
+          eligibility: c.e || null,
+          needsConsent: !!(c.e && /^required/i.test(String(c.e.instructorConsent || ''))),
           _meets: meetsAll,
           _hay: `${c.c} ${code} ${c.n}`.toLowerCase(),
           _ins: (c.s.flatMap((s) => s.ins) || []).join(' ').toLowerCase(),
@@ -164,6 +167,29 @@ async function loadDB() {
     })
   }
   return loading
+}
+
+let gradesDB = null
+let gradesLoading = null
+const normCode = (s) => String(s || '').replace(/\s+/g, '').toUpperCase()
+async function loadGrades() {
+  if (gradesDB) return gradesDB
+  if (!gradesLoading) {
+    gradesLoading = fetch(`${process.env.PUBLIC_URL}/grades.json`).then((r) => r.json()).then((g) => {
+      const byCode = {}
+      const byProf = {}
+      g.offerings.forEach((o) => {
+        const off = { code: normCode(o.c), spacedCode: o.c, title: o.n, semester: o.s, semKey: o.k, instructors: o.i, counts: o.x, mean: o.m, students: o.t }
+        ;(byCode[off.code] ??= []).push(off)
+        o.i.forEach((p) => (byProf[p] ??= []).push(off))
+      })
+      Object.values(byCode).forEach((l) => l.sort((a, b) => b.semKey.localeCompare(a.semKey)))
+      Object.values(byProf).forEach((l) => l.sort((a, b) => b.semKey.localeCompare(a.semKey) || a.code.localeCompare(b.code)))
+      gradesDB = { ...g, byCode, byProf }
+      return gradesDB
+    })
+  }
+  return gradesLoading
 }
 
 const pub = (c, fields) => {
@@ -190,6 +216,20 @@ function myMeets() {
 const halfOk = (a, b) => !a || !b || a === b
 const clashes = (meets, half, mine) =>
   [...new Set(mine.filter((y) => halfOk(half, y.half) && meets.some((x) => x.d === y.d && x.a < y.b && y.a < x.b)).map((y) => y.code))]
+
+// rank by grade with a pull toward the overall mean for small classes (a 2-student 10.0 shouldn't top the list)
+let GLOBAL_MEAN = null
+const smoothed = (c, missing) => {
+  if (!c.grade || c.grade.mean == null) return missing
+  if (GLOBAL_MEAN == null) {
+    let s = 0
+    let n = 0
+    db.courses.forEach((x) => { if (x.grade?.mean != null) { s += x.grade.mean * x.grade.students; n += x.grade.students } })
+    GLOBAL_MEAN = n ? s / n : 7.5
+  }
+  const k = 40
+  return (c.grade.mean * c.grade.students + GLOBAL_MEAN * k) / (c.grade.students + k)
+}
 
 const csv = (v) => (v === undefined || v === null || v === '' ? [] : String(v).split(',').filter(Boolean))
 
@@ -238,6 +278,10 @@ function listCourses(params = {}) {
     list = list.filter((c) => c.slotGroups.some((x) => g.includes(x) || (x.startsWith('L') && g.includes('L')) || (x.startsWith('X') && g.includes('X'))))
   }
   if (params.timed === 'true') list = list.filter((c) => c._meets.some((m) => m.length))
+  if (params.graded === 'true') list = list.filter((c) => c.grade && c.grade.mean != null)
+  if (params.min_grade) list = list.filter((c) => c.grade && c.grade.mean != null && c.grade.mean >= +params.min_grade)
+  if (params.no_consent === 'true') list = list.filter((c) => !c.needsConsent)
+  if (params.no_prereq === 'true') list = list.filter((c) => !c.eligibility?.prerequisites)
 
   // section-level constraints: a course stays if at least one division satisfies all of them
   const free = csv(params.free_days)
@@ -275,6 +319,8 @@ function listCourses(params = {}) {
     credits_asc: (a, b) => a.credits - b.credits || byCode(a, b),
     seats: (a, b) => b.regLimit - a.regLimit || byCode(a, b),
     level: (a, b) => a.level - b.level || byCode(a, b),
+    grade_desc: (a, b) => smoothed(b, -1) - smoothed(a, -1) || byCode(a, b),
+    grade_asc: (a, b) => smoothed(a, 99) - smoothed(b, 99) || byCode(a, b),
   }
   return [...list].sort(sorters[sort] || byCode)
 }
@@ -301,9 +347,10 @@ function filterMeta() {
 
 function paginate(list, params) {
   const size = params.page_size !== undefined ? +params.page_size : 10
-  if (!size) return list.map((c) => pub(c, params.fields))
+  const conv = params.raw ? (x) => x : (c) => pub(c, params.fields)
+  if (!size) return list.map(conv)
   const p = Math.max(1, +params.p || +params.page || 1)
-  const res = list.slice((p - 1) * size, p * size).map((c) => pub(c, params.fields))
+  const res = list.slice((p - 1) * size, p * size).map(conv)
   return { count: list.length, next: p * size < list.length ? p + 1 : null, previous: p > 1 ? p - 1 : null, results: res }
 }
 
@@ -368,6 +415,12 @@ async function route(method, url, params, body) {
     s.favorites = s.favorites.filter((x) => x !== code); if (method === 'put') s.favorites.push(code)
     store.set(s); return {}
   }
+  if (path === '/accounts/profile/timetable-order') {
+    const s = store.get()
+    const ids = (body?.ids || []).map(Number).filter((id) => s.timetable.includes(id))
+    s.timetable = [...ids, ...s.timetable.filter((id) => !ids.includes(id))]
+    store.set(s); return {}
+  }
   if (path.startsWith('/accounts/profile/')) return []
   if (path.startsWith('/accounts/')) return []
 
@@ -388,6 +441,34 @@ async function route(method, url, params, body) {
     return db.courses.filter((x) => x !== c && x.department.slug === c.department.slug && Math.abs(x.level - c.level) <= 100).slice(0, 6).map((x) => pub(x))
   }
   if (path === '/meta/filters') return filterMeta()
+  if ((m = path.match(/^\/grades\/([^/]+)$/))) {
+    const g = await loadGrades()
+    return { semesters: g.semesters, offerings: g.byCode[normCode(decodeURIComponent(m[1]))] || [] }
+  }
+  if (path === '/professors') {
+    const g = await loadGrades()
+    const now = {}
+    db.courses.forEach((c) => c.instructors.forEach((p) => (now[p] ??= []).push(c.code)))
+    const names = new Set([...Object.keys(now), ...Object.keys(g.byProf)])
+    const q = String(params?.q || '').trim().toLowerCase()
+    let list = [...names].filter((n) => n && /[a-z]{2}/i.test(n) && !/^(tba|tbd|na|n\/a)$/i.test(n.trim())).map((name) => {
+      const offs = g.byProf[name] || []
+      const tot = {}
+      offs.forEach((o) => Object.entries(o.counts).forEach(([k, v]) => { tot[k] = (tot[k] || 0) + v }))
+      const depts = [...new Set([...(now[name] || []), ...offs.map((o) => o.code)].map((code) => db.byCode[code]?.department.name || code.match(/^[A-Z]+/)?.[0]))].filter(Boolean)
+      return { name, teachingNow: now[name] || [], pastRuns: offs.length, pastCourses: new Set(offs.map((o) => o.code)).size, counts: tot, depts }
+    })
+    if (q) list = list.filter((p) => p.name.toLowerCase().includes(q) || p.depts.some((d) => d.toLowerCase().includes(q)) || p.teachingNow.some((c) => c.toLowerCase().includes(q.replace(/\s+/g, ''))))
+    if (params?.now === 'true') list = list.filter((p) => p.teachingNow.length)
+    list.sort((a, b) => b.teachingNow.length - a.teachingNow.length || b.pastRuns - a.pastRuns || a.name.localeCompare(b.name))
+    return paginate(list, { ...params, page_size: params?.page_size ?? 30, raw: true })
+  }
+  if ((m = path.match(/^\/professors\/(.+)$/))) {
+    const g = await loadGrades()
+    const name = decodeURIComponent(m[1])
+    const teaching = db.courses.filter((c) => c.instructors.includes(name)).map((c) => pub(c))
+    return { name, teaching, offerings: g.byProf[name] || [] }
+  }
   if (path === '/departments') return db.departments
   if (path === '/semesters') return [{ season: SEASON, year: YEAR }, { season: 'autumn', year: YEAR - 1 }]
   if (path === '/timetable') {

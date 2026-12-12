@@ -194,6 +194,19 @@ export const API = {
     filters: async () => APIInstance.get('/meta/filters'),
   },
 
+  grades: {
+    read: async ({ code }) => APIInstance.get(`/grades/${encodeURIComponent(code)}`),
+  },
+
+  profs: {
+    list: async ({ params } = {}) => APIInstance.get('/professors', { params }),
+    read: async ({ name }) => APIInstance.get(`/professors/${encodeURIComponent(name)}`),
+  },
+
+  timetableOrder: {
+    update: async ({ ids }) => APIInstance.put('/accounts/profile/timetable-order', { ids }),
+  },
+
   // * Departments endpoints
   departments: {
     list: async () => APIInstance.get('/departments'),

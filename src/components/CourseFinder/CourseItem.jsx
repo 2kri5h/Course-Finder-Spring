@@ -4,6 +4,7 @@ import { useLocation, Link } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
 import FavoriteToggle from 'components/Favourites/FavoriteToggle'
+import GradeStrip, { meanColor } from 'components/shared/GradeStrip'
 import { hash, coursePageUrl } from 'helpers'
 import { useColorPicker } from 'hooks'
 import { device, fontSize } from 'styles/responsive'
@@ -41,7 +42,7 @@ const slotLabel = (groups) => {
 const CourseItem = ({ courseData }) => {
   const colorPicker = useColorPicker()
   const [showDesc, setShowDesc] = useState(false)
-  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl } = courseData
+  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent } = courseData
 
   const sched = scheduleLine(schedule)
   const profs = instructors ?? []
@@ -56,6 +57,7 @@ const CourseItem = ({ courseData }) => {
           {isMinor && <Chip $c="#e58be6">Minor</Chip>}
           {isHalfSemester && <Chip $c="#f0b35c">Half sem</Chip>}
           {typeGroup && typeGroup !== 'Theory' && <Chip $c="#7ddc8c">{typeGroup}</Chip>}
+          {needsConsent && <Chip $c="#f08a7e" title="Instructor consent required">Consent</Chip>}
         </Chips>
         <FavoriteToggle code={code} initialCount={favoritedByCount} />
       </Top>
@@ -80,6 +82,19 @@ const CourseItem = ({ courseData }) => {
         )}
         {divisions > 1 && <span>{divisions} divisions</span>}
       </Meta>
+
+      {grade?.mean != null && (
+        <GradeRow to={`${coursePageUrl(code, title)}#grading`} title="See grading history">
+          <span className="avg" style={{ color: meanColor(grade.mean) }}>
+            {grade.mean.toFixed(2)}
+            <small>avg</small>
+          </span>
+          <GradeStrip counts={grade.dist} height={7} style={{ flex: 1, minWidth: 0 }} />
+          <span className="n">
+            {grade.students.toLocaleString()} students · {grade.runs} sem
+          </span>
+        </GradeRow>
+      )}
 
       {showDesc && <Desc>{description}</Desc>}
 
@@ -207,6 +222,43 @@ const Meta = styled.div`
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+`
+
+const GradeRow = styled(Link)`
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.625rem;
+  color: ${({ theme }) => theme.textColorInactive};
+  font-size: 0.75rem;
+
+  .avg {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: baseline;
+    font-weight: 700;
+    font-size: 0.9375rem;
+  }
+
+  .avg small {
+    color: ${({ theme }) => theme.textColorInactive};
+    font-weight: 400;
+    font-size: 0.6875rem;
+  }
+
+  .n {
+    white-space: nowrap;
+  }
+
+  &:hover {
+    color: ${({ theme }) => theme.textColor};
+  }
+
+  @media ${device.max.xs} {
+    .n {
+      display: none;
+    }
   }
 `
 

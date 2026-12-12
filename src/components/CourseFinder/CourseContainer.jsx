@@ -23,6 +23,8 @@ const SORTS = [
   { value: 'fits', label: 'No clash with my timetable' },
   { value: 'code', label: 'Course code' },
   { value: 'title', label: 'Title A–Z' },
+  { value: 'grade_desc', label: 'Highest average grade' },
+  { value: 'grade_asc', label: 'Lowest average grade' },
   { value: 'credits_desc', label: 'Credits: high to low' },
   { value: 'credits_asc', label: 'Credits: low to high' },
   { value: 'level', label: 'Level: low to high' },
@@ -53,7 +55,11 @@ const useActiveChips = (f, meta) => {
     ['timed', 'Has timings'],
     ['minor', 'Minor'],
     ['halfsem', 'Half-sem'],
+    ['graded', 'Has grading'],
+    ['no_consent', 'No consent needed'],
+    ['no_prereq', 'No prerequisites'],
   ]
+  if (f.get('min_grade')) chips.push({ key: 'mg', label: `Avg ${f.get('min_grade')}+`, clear: () => f.set({ min_grade: null }) })
   flags.forEach(([k, l]) => f.get(k) === 'true' && chips.push({ key: k, label: l, clear: () => f.set({ [k]: null }) }))
   if (f.get('sort') === 'fits' && f.get('avoid_slot_clash') !== 'true') chips.push({ key: 'sortfits', label: 'No clash with my timetable', clear: () => f.set({ sort: null }) })
   return chips

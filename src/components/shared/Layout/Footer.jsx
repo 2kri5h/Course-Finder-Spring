@@ -37,6 +37,13 @@ const Footer = () => {
         </a>
         &nbsp;by DevCom, IIT Bombay (MIT License).
       </h5>
+      <h5 style={{ fontWeight: '400' }}>
+        Grading history and eligibility collected from ASC by&nbsp;
+        <a href="https://github.com/tommy-sheth/Courses-Spring-27" target="_blank" rel="noreferrer">
+          Tommy Sheth
+        </a>
+        .
+      </h5>
 
 
     </StyledLayoutFooter>

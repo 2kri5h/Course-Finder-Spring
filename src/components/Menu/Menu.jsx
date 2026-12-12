@@ -1,6 +1,7 @@
 import {
   ShieldCheck,
   Bookmark,
+  UserGroup,
   BookOpen,
   CloudUpload,
   Cog,
@@ -42,6 +43,12 @@ const Menu = () => {
         iconSize={iconSize}
         to="/courses"
       />
+      <MenuItem
+        title="Professors"
+        icon={UserGroup}
+        iconSize={iconSize}
+        to="/professors"
+      />
 
       {!isMobile && <Divider margin="1rem 0" />}
 
@@ -60,12 +67,14 @@ const Menu = () => {
           target="_blank"
         />
       )}
-      <MenuItem
-        title="Settings"
-        icon={Cog}
-        iconSize={iconSize}
-        to="/settings"
-      />
+      {!isMobile && (
+        <MenuItem
+          title="Settings"
+          icon={Cog}
+          iconSize={iconSize}
+          to="/settings"
+        />
+      )}
 
       {!isMobile && <Divider margin="1rem 0" />}
     </Container>

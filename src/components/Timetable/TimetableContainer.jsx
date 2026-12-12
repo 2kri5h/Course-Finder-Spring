@@ -2,6 +2,8 @@ import { LoadingOutlined } from '@ant-design/icons'
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   X,
   ExternalLink,
   Plus,
@@ -324,6 +326,61 @@ const TimetableContainer = () => {
       setLoading(false)
     }
   }
+
+  const moveItem = async (idx, dir) => {
+    const j = idx + dir
+    if (j < 0 || j >= courseTimetableList.length) return
+    const next = [...courseTimetableList]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    setCourseTimetableList(next)
+    try {
+      await API.timetableOrder.update({ ids: next.map((x) => x.id) })
+    } catch (e) {
+      toast({ status: 'error', content: String(e) })
+    }
+  }
+
+  const preregRows = () =>
+    courseTimetableList.map((t, i) => {
+      const c = coursedata[t.course] || {}
+      return { n: i + 1, code: c.code || t.course, title: c.title || '', division: t.division, slots: [...(t.lectureSlots || []), ...(t.tutorialSlots || [])].join(' '), credits: c.credits ?? '' }
+    })
+
+  const copyPrereg = async () => {
+    const rows = preregRows()
+    if (!rows.length) return toast({ status: 'info', content: 'Your timetable is empty' })
+    const txt = `${rows.map((r) => `${r.n}. ${r.code} — ${r.title}${r.division !== 'Main' ? ` (${r.division})` : ''} · slot ${r.slots || '—'} · ${r.credits} cr`).join('\n')}\nTotal: ${rows.reduce((s, r) => s + (+r.credits || 0), 0)} credits`
+    try {
+      await navigator.clipboard.writeText(txt)
+      toast({ status: 'success', content: 'Priority list copied — paste it next to ASC pre-registration' })
+    } catch (e) {
+      toast({ status: 'error', content: 'Copy blocked by the browser' })
+    }
+    return null
+  }
+
+  const downloadCsv = () => {
+    const rows = preregRows()
+    if (!rows.length) return toast({ status: 'info', content: 'Your timetable is empty' })
+    const esc = (v) => `"${String(v).replace(/"/g, '""')}"`
+    const csv = [['Priority', 'Code', 'Title', 'Division', 'Slots', 'Credits'], ...rows.map((r) => [r.n, r.code, r.title, r.division, r.slots, r.credits])].map((r) => r.map(esc).join(',')).join('\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = 'spring-2027-preregistration.csv'
+    a.click()
+    return null
+  }
+
+  const PreregTools = () =>
+    courseTimetableList.length > 0 && (
+      <PreregBar>
+        <span>Order = your pre-registration priority</span>
+        <div>
+          <button type="button" onClick={copyPrereg}>Copy list</button>
+          <button type="button" onClick={downloadCsv}>CSV</button>
+        </div>
+      </PreregBar>
+    )
 
   const removeFromTimetable = (id) => () => {
     const course =
@@ -921,10 +978,11 @@ const TimetableContainer = () => {
           {!loading && !courseTimetableList.length && (
             <p className="empty">Nothing yet — add courses from the Courses tab, or tap an empty slot on the grid.</p>
           )}
+          <PreregTools />
           <div className="list">
             {!loading &&
-              courseTimetableList.map(({ id, course }) => (
-                <TimetableAsideItem key={id} course={coursedata[course]} handleRemove={removeFromTimetable(id)} loading={loading} />
+              courseTimetableList.map(({ id, course, division }, i) => (
+                <TimetableAsideItem key={id} course={coursedata[course]} division={division} handleRemove={removeFromTimetable(id)} loading={loading} index={i} total={courseTimetableList.length} onMove={moveItem} />
               ))}
           </div>
         </MobileSummary>
@@ -952,14 +1010,19 @@ const TimetableContainer = () => {
             ))}
         </ClashAlerts>
 
+        <PreregTools />
         <AsideList>
           {!loading &&
-            courseTimetableList.map(({ id, course }) => (
+            courseTimetableList.map(({ id, course, division }, i) => (
               <TimetableAsideItem
                 key={id}
                 course={coursedata[course]}
+                division={division}
                 handleRemove={removeFromTimetable(id)}
                 loading={loading}
+                index={i}
+                total={courseTimetableList.length}
+                onMove={moveItem}
               />
             ))}
         </AsideList>
@@ -2319,8 +2382,13 @@ const MonthView = ({
   )
 }
 
-const TimetableAsideItem = ({ course, handleRemove, loading }) => {
+const TimetableAsideItem = ({ course, handleRemove, loading, index, total, onMove, division }) => {
   const { code, title, credits } = course ?? {}
+  const stop = (fn) => (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    fn()
+  }
 
   return (
     <Link to={coursePageUrl(code, title)} style={{ textDecoration: 'none' }}>
@@ -2328,7 +2396,21 @@ const TimetableAsideItem = ({ course, handleRemove, loading }) => {
         <Card.Meta
           title={
             <TimetableCardTitle>
-              {code}
+              <span>
+                {onMove && <Prio>#{index + 1}</Prio>}
+                {code}
+              </span>
+
+              {onMove && (
+                <MoveBtns>
+                  <button type="button" aria-label="Move up" title="Higher priority" disabled={index === 0} onClick={stop(() => onMove(index, -1))}>
+                    <ChevronUp size="14" />
+                  </button>
+                  <button type="button" aria-label="Move down" title="Lower priority" disabled={index === total - 1} onClick={stop(() => onMove(index, 1))}>
+                    <ChevronDown size="14" />
+                  </button>
+                </MoveBtns>
+              )}
 
               <ButtonIconDanger
                 tooltip="Remove from timetable"
@@ -2346,7 +2428,10 @@ const TimetableAsideItem = ({ course, handleRemove, loading }) => {
             <>
               <span>{title}</span>
               <br />
-              <span>Credits: {credits}</span>
+              <span>
+                Credits: {credits}
+                {division && division !== 'Main' ? ` · ${division}` : ''}
+              </span>
             </>
           }
         />
@@ -3366,5 +3451,65 @@ const MobileSummary = styled.section`
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 0.5rem;
+  }
+`
+
+const PreregBar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.75rem;
+  color: ${({ theme }) => theme.textColorInactive};
+  font-size: 0.75rem;
+
+  div {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  button {
+    height: 1.875rem;
+    padding: 0 0.75rem;
+    color: ${({ theme }) => theme.darksecondary};
+    font-weight: 600;
+    font-size: 0.75rem;
+    background: ${({ theme }) => theme.primary};
+    border: 0;
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+`
+
+const Prio = styled.span`
+  margin-right: 0.375rem;
+  color: ${({ theme }) => theme.primary};
+  font-weight: 700;
+  font-size: 0.8125rem;
+`
+
+const MoveBtns = styled.span`
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: 0.25rem;
+
+  button {
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    color: ${({ theme }) => theme.textColor};
+    display: grid;
+    place-items: center;
+    background: ${({ theme }) => theme.darksecondary};
+    border: 0;
+    border-radius: 0.25rem;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+    opacity: 0.3;
   }
 `

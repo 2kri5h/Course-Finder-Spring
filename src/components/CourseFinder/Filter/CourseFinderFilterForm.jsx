@@ -10,6 +10,7 @@ import { API } from 'config/api'
 export const filterKeys = [
   'p', 'semester', 'department', 'domain', 'prof', 'slots', 'free_days', 'no_8am', 'no_late',
   'avoid_slot_clash', 'avoid_slots', 'level', 'type', 'credits_min', 'credits_max', 'minor', 'halfsem', 'timed', 'tags',
+  'min_grade', 'graded', 'no_consent', 'no_prereq',
 ]
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
@@ -160,6 +161,22 @@ const CourseFinderFilterForm = () => {
         <ToggleRow label="No 8 AM classes" checked={f.get('no_8am') === 'true'} onChange={(v) => f.set({ no_8am: v ? 'true' : null })} />
         <ToggleRow label="No classes after 5:30 PM" checked={f.get('no_late') === 'true'} onChange={(v) => f.set({ no_late: v ? 'true' : null })} />
         <ToggleRow label="Has listed timings" hint="Hides projects and seminars without slots" checked={f.get('timed') === 'true'} onChange={(v) => f.set({ timed: v ? 'true' : null })} />
+      </Section>
+
+ <Section title="Past grading" hint="Mean grade point since Autumn 2022 (AA/AP = 10 … DD = 4, FR/FF = 0)" active={!!f.get('min_grade') || f.get('graded') === 'true'} onClear={() => f.set({ min_grade: null, graded: null })}>
+        <Pills>
+          {[['', 'Any'], ['7', '7+'], ['8', '8+'], ['8.5', '8.5+'], ['9', '9+']].map(([v, l]) => (
+            <Pill key={l} type="button" $on={(f.get('min_grade') ?? '') === v} onClick={() => f.set({ min_grade: v || null })}>
+              {l === 'Any' ? 'Any average' : `Avg ${l}`}
+            </Pill>
+          ))}
+        </Pills>
+        <ToggleRow label="Has grading history" checked={f.get('graded') === 'true'} onChange={(v) => f.set({ graded: v ? 'true' : null })} />
+      </Section>
+
+      <Section title="Eligibility">
+        <ToggleRow label="No instructor consent needed" checked={f.get('no_consent') === 'true'} onChange={(v) => f.set({ no_consent: v ? 'true' : null })} />
+        <ToggleRow label="No prerequisites listed" checked={f.get('no_prereq') === 'true'} onChange={(v) => f.set({ no_prereq: v ? 'true' : null })} />
       </Section>
 
       <Section title="Credits" active={cmin !== 2 || cmax !== 9} onClear={() => f.set({ credits_min: null, credits_max: null })}>
