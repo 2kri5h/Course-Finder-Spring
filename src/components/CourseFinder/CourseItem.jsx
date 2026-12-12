@@ -48,7 +48,7 @@ const CourseItem = ({ courseData }) => {
   const [cmp] = useLocal(COMPARE, [])
   const location = useLocation()
   const backupFor = location.pathname.startsWith('/courses') ? new URLSearchParams(location.search).get('backup_for') : null
-  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent, offered } = courseData
+  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent, offered, cmeBasket } = courseData
 
   const sched = scheduleLine(schedule)
   const profs = instructors ?? []
@@ -63,6 +63,7 @@ const CourseItem = ({ courseData }) => {
           {isMinor && <Chip $c="#e58be6">Minor</Chip>}
           {isHalfSemester && <Chip $c="#f0b35c">Half sem</Chip>}
           {typeGroup && typeGroup !== 'Theory' && <Chip $c="#7ddc8c">{typeGroup}</Chip>}
+          {cmeBasket && <Chip $c="#5fd4c7" title="Counts toward a CME foundation basket">CME · {cmeBasket.replace(' & Social Sciences', '').replace(' & Rural Studies', ' & Rural')}</Chip>}
           {needsConsent && <Chip $c="#f08a7e" title="Instructor consent required">Consent</Chip>}
           {offered?.pattern === 'spring' && offered.spring > 1 && <Chip $c="#8fb8ff" title={`Ran only in Spring (${offered.spring} times since 2022) — not expected in Autumn`}>Spring only</Chip>}
           {offered?.pattern === 'autumn' && <Chip $c="#f0b35c" title="Previously only in Autumn">Usually Autumn</Chip>}

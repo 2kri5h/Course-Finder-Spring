@@ -1,5 +1,5 @@
 import React from 'react'
-import { FiCalendar, FiClock, FiGrid, FiSearch } from 'react-icons/fi'
+import { FiAward, FiCalendar, FiClock, FiGrid, FiSearch, FiUsers } from 'react-icons/fi'
 import { useNavigate } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
@@ -27,6 +27,20 @@ const QuickActions = () => {
       subtitle: 'Sync it to your timetable',
       onClick: () =>
         navigate('/timetable/month', { state: { autoOpen: 'personal' } }),
+    },
+    {
+      id: 'cme',
+      icon: <FiAward />,
+      title: 'CME planner',
+      subtitle: 'Baskets, credits & rules',
+      onClick: () => navigate('/cme'),
+    },
+    {
+      id: 'profs',
+      icon: <FiUsers />,
+      title: 'Professors',
+      subtitle: 'Who teaches what',
+      onClick: () => navigate('/professors'),
     },
     {
       id: 'past',
@@ -75,8 +89,8 @@ const ActionsGrid = styled.div`
   gap: 1rem;
   width: 100%;
 
-  /* Large screens: 4 in a row */
-  grid-template-columns: repeat(4, 1fr);
+  /* Large screens: 3 in a row */
+  grid-template-columns: repeat(3, 1fr);
 
   /* Medium screens: 2 per row */
   @media (max-width: 1200px) {

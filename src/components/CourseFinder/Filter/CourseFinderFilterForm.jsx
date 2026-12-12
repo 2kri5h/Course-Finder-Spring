@@ -6,11 +6,12 @@ import styled from 'styled-components/macro'
 
 import { Slider } from 'components/shared'
 import { API } from 'config/api'
+import { BASKETS } from 'data/cme'
 
 export const filterKeys = [
   'p', 'semester', 'department', 'domain', 'prof', 'slots', 'free_days', 'no_8am', 'no_late',
   'avoid_slot_clash', 'avoid_slots', 'level', 'type', 'credits_min', 'credits_max', 'minor', 'halfsem', 'timed', 'tags',
-  'min_grade', 'graded', 'no_consent', 'no_prereq', 'offered',
+  'min_grade', 'graded', 'no_consent', 'no_prereq', 'offered', 'cme',
 ]
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
@@ -117,6 +118,16 @@ const CourseFinderFilterForm = () => {
                 {l} {meta?.offered?.[v] != null && <i>{meta.offered[v]}</i>}
               </Pill>
             </Tooltip>
+          ))}
+        </Pills>
+      </Section>
+
+      <Section title="CME foundation" hint="Basket courses from the CME 2026 structure — 6 credits needed from each" active={f.list('cme').length > 0} onClear={() => f.set({ cme: null })}>
+        <Pills>
+          {[...BASKETS, { id: 'env', short: 'ES250 / HS250' }].map((b) => (
+            <Pill key={b.id} type="button" $on={f.list('cme').includes(b.id)} onClick={() => f.toggleIn('cme', b.id)}>
+              {b.short} {meta?.cme?.[b.id] != null && <i>{meta.cme[b.id]}</i>}
+            </Pill>
           ))}
         </Pills>
       </Section>

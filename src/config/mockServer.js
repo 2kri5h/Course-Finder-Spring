@@ -1,6 +1,7 @@
 // Local "backend": answers ResoBin's API calls in the browser.
 // Course data comes from courses.json (built from the ASC spring spreadsheet);
 // timetable, favourites and planner events are kept in localStorage.
+import { basketOf, ENV_STUDIES } from 'data/cme'
 import slotMap from 'data/timetable/timetableSlotData'
 
 const SEASON = 'spring'
@@ -139,6 +140,8 @@ async function loadDB() {
           reviews: [],
           resources: [],
           domains: domainsOf(c.n, c.desc || '', dcode),
+          cmeBasket: basketOf(code)?.name || (ENV_STUDIES.includes(code) ? 'Env. studies (Sem 3)' : null),
+          _cme: basketOf(code)?.id || (ENV_STUDIES.includes(code) ? 'env' : null),
           typeGroup: TYPE_GROUP(c.t),
           instructors: [...new Set(c.s.flatMap((s) => s.ins))],
           slotGroups: [...new Set(c.s.flatMap((s) => s.meets.map((m) => (/^\d/.test(m[1]) ? m[1].replace(/[A-Z]$/, '') : m[1]))))],
@@ -196,7 +199,7 @@ async function loadGrades() {
 const pub = (c, fields) => {
   const fav = store.get().favorites.includes(c.code)
   const o = { ...c, favoritedByCount: fav ? 1 : 0 }
-  delete o._hay; delete o._ins; delete o._desc; delete o._meets
+  delete o._hay; delete o._ins; delete o._desc; delete o._meets; delete o._cme
   if (fields) { const f = fields.split(','); return Object.fromEntries(f.map((k) => [k, o[k]])) }
   return o
 }
@@ -312,6 +315,8 @@ function listCourses(params = {}) {
   if (offered.length) list = list.filter((c) => offered.includes(c.offered.pattern))
   if (params.no_consent === 'true') list = list.filter((c) => !c.needsConsent)
   if (params.no_prereq === 'true') list = list.filter((c) => !c.eligibility?.prerequisites)
+  const cme = csv(params.cme)
+  if (cme.length) list = list.filter((c) => c._cme && (cme.includes('any') || cme.includes(c._cme)))
 
   // section-level constraints: a course stays if at least one division satisfies all of them
   const free = csv(params.free_days)
@@ -373,6 +378,7 @@ function filterMeta() {
     types: Object.entries(ty).map(([name, n]) => ({ name, slug: slugify(name), count: n })).sort((a, b) => b.count - a.count),
     slots: Object.entries(sl).map(([s, n]) => ({ slot: s, count: n })).sort((a, b) => slotRank(a.slot) - slotRank(b.slot)),
     offered: count((c) => c.offered.pattern),
+    cme: count((c) => c._cme),
     total: db.courses.length,
   }
 }

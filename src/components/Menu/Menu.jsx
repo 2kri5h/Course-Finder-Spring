@@ -44,12 +44,15 @@ const Menu = () => {
         iconSize={iconSize}
         to="/courses"
       />
-      <MenuItem
-        title="Professors"
-        icon={UserGroup}
-        iconSize={iconSize}
-        to="/professors"
-      />
+      <MenuItem title="CME" icon={AcademicCap} iconSize={iconSize} to="/cme" />
+      {!isMobile && (
+        <MenuItem
+          title="Professors"
+          icon={UserGroup}
+          iconSize={iconSize}
+          to="/professors"
+        />
+      )}
       {!isMobile && (
         <MenuItem
           title="Past sems"
