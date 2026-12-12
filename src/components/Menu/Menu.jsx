@@ -2,6 +2,7 @@ import {
   ShieldCheck,
   Bookmark,
   UserGroup,
+  Clock,
   BookOpen,
   CloudUpload,
   Cog,
@@ -49,6 +50,14 @@ const Menu = () => {
         iconSize={iconSize}
         to="/professors"
       />
+      {!isMobile && (
+        <MenuItem
+          title="Past sems"
+          icon={Clock}
+          iconSize={iconSize}
+          to="/past"
+        />
+      )}
 
       {!isMobile && <Divider margin="1rem 0" />}
 

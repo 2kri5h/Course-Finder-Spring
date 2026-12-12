@@ -198,6 +198,10 @@ export const API = {
     read: async ({ code }) => APIInstance.get(`/grades/${encodeURIComponent(code)}`),
   },
 
+  past: {
+    list: async ({ params } = {}) => APIInstance.get('/past', { params }),
+  },
+
   profs: {
     list: async ({ params } = {}) => APIInstance.get('/professors', { params }),
     read: async ({ name }) => APIInstance.get(`/professors/${encodeURIComponent(name)}`),

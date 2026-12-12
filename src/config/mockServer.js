@@ -146,6 +146,7 @@ async function loadDB() {
           regLimit: Math.max(0, ...c.s.map((s) => s.lim || 0)),
           grade: c.g ? { mean: c.g.m, students: c.g.n, runs: c.g.r, dist: c.g.d, last: c.g.last } : null,
           eligibility: c.e || null,
+          offered: c.o ? { autumn: c.o.a, spring: c.o.s, pattern: c.o.p } : { autumn: 0, spring: 0, pattern: 'new' },
           needsConsent: !!(c.e && /^required/i.test(String(c.e.instructorConsent || ''))),
           _meets: meetsAll,
           _hay: `${c.c} ${code} ${c.n}`.toLowerCase(),
@@ -280,6 +281,8 @@ function listCourses(params = {}) {
   if (params.timed === 'true') list = list.filter((c) => c._meets.some((m) => m.length))
   if (params.graded === 'true') list = list.filter((c) => c.grade && c.grade.mean != null)
   if (params.min_grade) list = list.filter((c) => c.grade && c.grade.mean != null && c.grade.mean >= +params.min_grade)
+  const offered = csv(params.offered)
+  if (offered.length) list = list.filter((c) => offered.includes(c.offered.pattern))
   if (params.no_consent === 'true') list = list.filter((c) => !c.needsConsent)
   if (params.no_prereq === 'true') list = list.filter((c) => !c.eligibility?.prerequisites)
 
@@ -341,6 +344,7 @@ function filterMeta() {
     levels: Object.entries(lv).filter(([l]) => +l).map(([l, n]) => ({ level: +l, count: n })).sort((a, b) => a.level - b.level),
     types: Object.entries(ty).map(([name, n]) => ({ name, slug: slugify(name), count: n })).sort((a, b) => b.count - a.count),
     slots: Object.entries(sl).map(([s, n]) => ({ slot: s, count: n })).sort((a, b) => slotRank(a.slot) - slotRank(b.slot)),
+    offered: count((c) => c.offered.pattern),
     total: db.courses.length,
   }
 }
@@ -414,6 +418,41 @@ async function route(method, url, params, body) {
     const code = decodeURIComponent(m[1]); const s = store.get()
     s.favorites = s.favorites.filter((x) => x !== code); if (method === 'put') s.favorites.push(code)
     store.set(s); return {}
+  }
+  if (path === '/past') {
+    const g = await loadGrades()
+    const sem = params?.sem || g.semesters[0]
+    const q = String(params?.q || '').trim().toLowerCase()
+    const qc = q.replace(/\s+/g, '')
+    const depts = csv(params?.dept)
+    let list = g.offerings.length ? Object.values(g.byCode).map((runs) => runs.find((o) => o.semester === sem)).filter(Boolean) : []
+    list = list.map((o) => {
+      const prefix = (o.code.match(/^[A-Z]+/) || [''])[0]
+      const now = db.byCode[o.code]
+      return { ...o, prefix, dept: now?.department.name || DEPT_NAMES[prefix] || prefix, running: !!now, runs: g.byCode[o.code].length }
+    })
+    const deptOpts = {}
+    list.forEach((o) => { deptOpts[o.prefix] = deptOpts[o.prefix] || { prefix: o.prefix, name: o.dept, count: 0 }; deptOpts[o.prefix].count += 1 })
+    if (depts.length) list = list.filter((o) => depts.includes(o.prefix))
+    if (q) list = list.filter((o) => o.code.toLowerCase().startsWith(qc) || `${o.spacedCode} ${o.title} ${o.instructors.join(' ')}`.toLowerCase().includes(q))
+    if (params?.min_grade) list = list.filter((o) => o.mean != null && o.mean >= +params.min_grade)
+    if (params?.not_running === 'true') list = list.filter((o) => !o.running)
+    const byCode = (a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })
+    const sorters = {
+      code: byCode,
+      grade_desc: (a, b) => (b.mean ?? -1) * Math.min(1, b.students / 20) - (a.mean ?? -1) * Math.min(1, a.students / 20) || byCode(a, b),
+      students: (a, b) => b.students - a.students || byCode(a, b),
+    }
+    list.sort(sorters[params?.sort] || byCode)
+    const size = +(params?.page_size || 25)
+    const p = Math.max(1, +params?.p || 1)
+    return {
+      semesters: g.semesters,
+      semester: sem,
+      depts: Object.values(deptOpts).sort((a, b) => a.name.localeCompare(b.name)),
+      count: list.length,
+      results: list.slice((p - 1) * size, p * size),
+    }
   }
   if (path === '/accounts/profile/timetable-order') {
     const s = store.get()

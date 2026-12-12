@@ -10,10 +10,16 @@ import { API } from 'config/api'
 export const filterKeys = [
   'p', 'semester', 'department', 'domain', 'prof', 'slots', 'free_days', 'no_8am', 'no_late',
   'avoid_slot_clash', 'avoid_slots', 'level', 'type', 'credits_min', 'credits_max', 'minor', 'halfsem', 'timed', 'tags',
-  'min_grade', 'graded', 'no_consent', 'no_prereq',
+  'min_grade', 'graded', 'no_consent', 'no_prereq', 'offered',
 ]
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+export const OFFERED = [
+  ['spring', 'Spring only', 'Only ever run in Spring — miss it now and wait a year'],
+  ['both', 'Both semesters', 'Has run in Autumn and Spring'],
+  ['autumn', 'Usually Autumn', 'Previously only in Autumn — rare chance this Spring'],
+  ['new', 'New / no record', 'No grading record since 2022'],
+]
 const CREDIT_MARKS = { 2: '<3', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '>8' }
 
 let metaCache = null
@@ -103,12 +109,14 @@ const CourseFinderFilterForm = () => {
 
   return (
     <Root id="course-filter-root">
-      <Section title="Semester" active={sems.length > 0} onClear={() => f.set({ semester: null })}>
+      <Section title="Usually offered" hint="From when the course actually ran, Autumn 2022 – Autumn 2026" active={f.list('offered').length > 0} onClear={() => f.set({ offered: null })}>
         <Pills>
-          {[['spring', 'Spring 2026–27'], ['autumn', 'Autumn']].map(([v, l]) => (
-            <Pill key={v} type="button" $on={sems.includes(v)} onClick={() => f.toggleIn('semester', v)} title={v === 'autumn' ? 'Only spring data is loaded right now' : ''}>
-              {l}
-            </Pill>
+          {OFFERED.map(([v, l, h]) => (
+            <Tooltip key={v} title={h}>
+              <Pill type="button" $on={f.list('offered').includes(v)} onClick={() => f.toggleIn('offered', v)}>
+                {l} {meta?.offered?.[v] != null && <i>{meta.offered[v]}</i>}
+              </Pill>
+            </Tooltip>
           ))}
         </Pills>
       </Section>

@@ -14,6 +14,7 @@ const Contribute = lazy(() => import('pages/Contribute'))
 const Contact = lazy(() => import('pages/Contact'))
 const Favourites = lazy(() => import('pages/Favourites'))
 const Professors = lazy(() => import('pages/Professors'))
+const PastSemesters = lazy(() => import('pages/PastSemesters'))
 const Logout = lazy(() => import('pages/Logout'))
 const Settings = lazy(() => import('pages/Settings'))
 const Timetable = lazy(() => import('pages/Timetable')) // This points to your TimetableContainer
@@ -37,6 +38,7 @@ export const DashboardRoutes = () => (
         <Route path=":titleSlug" element={<CoursePage />} />
       </Route>
     </Route>
+    <Route path="/past" element={<PastSemesters />} />
     <Route path="/professors">
       <Route path="" element={<Professors />} />
       <Route path=":name" element={<Professors />} />

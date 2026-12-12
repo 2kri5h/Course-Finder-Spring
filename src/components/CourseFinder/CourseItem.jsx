@@ -42,7 +42,7 @@ const slotLabel = (groups) => {
 const CourseItem = ({ courseData }) => {
   const colorPicker = useColorPicker()
   const [showDesc, setShowDesc] = useState(false)
-  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent } = courseData
+  const { code, credits, department, title, description, isMinor, isHalfSemester, typeGroup, instructors, slotGroups, schedule, favoritedByCount, ascUrl, grade, needsConsent, offered } = courseData
 
   const sched = scheduleLine(schedule)
   const profs = instructors ?? []
@@ -58,6 +58,9 @@ const CourseItem = ({ courseData }) => {
           {isHalfSemester && <Chip $c="#f0b35c">Half sem</Chip>}
           {typeGroup && typeGroup !== 'Theory' && <Chip $c="#7ddc8c">{typeGroup}</Chip>}
           {needsConsent && <Chip $c="#f08a7e" title="Instructor consent required">Consent</Chip>}
+          {offered?.pattern === 'spring' && offered.spring > 1 && <Chip $c="#8fb8ff" title={`Ran only in Spring (${offered.spring} times since 2022) — not expected in Autumn`}>Spring only</Chip>}
+          {offered?.pattern === 'autumn' && <Chip $c="#f0b35c" title="Previously only in Autumn">Usually Autumn</Chip>}
+          {offered?.pattern === 'new' && <Chip $c="#7ddc8c" title="No grading record since 2022">New</Chip>}
         </Chips>
         <FavoriteToggle code={code} initialCount={favoritedByCount} />
       </Top>
@@ -138,7 +141,7 @@ const Top = styled.div`
 
 const Dept = styled.span`
   flex: 1;
-  min-width: 0;
+  min-width: 6rem;
   overflow: hidden;
   font-weight: 600;
   font-size: ${fontSize.static.xs};
@@ -149,8 +152,10 @@ const Dept = styled.span`
 
 const Chips = styled.div`
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  flex-shrink: 1;
   gap: 0.25rem;
+  justify-content: flex-end;
 `
 
 const Chip = styled.span`

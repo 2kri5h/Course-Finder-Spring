@@ -14,6 +14,8 @@ Spring 2026–27 ASC course list. No login, no server.
 - Grading history since Autumn 2022 on every course (grade strip, average, per-semester runs with professors)
 - Eligibility tab: prerequisites, equivalents, instructor consent, who can register, pre-registration criteria
 - Professors page: what each professor teaches now and how their past courses were graded
+- "Usually offered" pattern (Spring only / both semesters / usually Autumn / new) from the 2022–26 record
+- Past semesters: browse every course that ran in any semester since Autumn 2022, with professors and grading
 - Pre-registration priority: reorder timetable courses, copy the list or download CSV
 - Filters for average grade, grading history, instructor consent and prerequisites; grade-weighted sorting
 

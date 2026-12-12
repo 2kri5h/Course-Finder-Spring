@@ -25,6 +25,9 @@ for c in courses:
             for g, n in o['counts'].items(): tot[g] = tot.get(g, 0) + n
         m, n = mean(tot)
         c['g'] = {'m': m, 'n': n, 'r': len(offs), 'd': [tot.get(g, 0) for g in ORDER], 'last': offs[0]['semester']}
+    a = sum(1 for o in offs if o['semester'].startswith('Autumn'))
+    s = sum(1 for o in offs if o['semester'].startswith('Spring'))
+    c['o'] = {'a': a, 's': s, 'p': 'both' if a and s else 'spring' if s else 'autumn' if a else 'new'}
     e = cat.get(norm(c['c']))
     if e:
         el = {k: e[k] for k in ('restrictions', 'prereg', 'prerequisites', 'equivalents', 'instructorConsent', 'remarks', 'category') if e.get(k)}

@@ -15,7 +15,7 @@ import { selectAllTimetable } from 'store/userSlice'
 import { device } from 'styles/responsive'
 
 import CourseItem from './CourseItem'
-import CourseFinderFilterForm, { filterKeys, useFilterMeta, useFilters } from './Filter/CourseFinderFilterForm'
+import CourseFinderFilterForm, { filterKeys, OFFERED, useFilterMeta, useFilters } from './Filter/CourseFinderFilterForm'
 
 const PAGE = 20
 const SORTS = [
@@ -37,6 +37,7 @@ const DAYS_FULL = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thurs
 const useActiveChips = (f, meta) => {
   const chips = []
   const name = (arr, key, val, lbl) => arr?.find((x) => String(x[key]) === String(val))?.[lbl] ?? val
+  f.list('offered').forEach((v) => chips.push({ key: `o-${v}`, label: OFFERED.find((x) => x[0] === v)?.[1] ?? v, clear: () => f.toggleIn('offered', v) }))
   f.list('semester').forEach((v) => chips.push({ key: `sem-${v}`, label: v === 'spring' ? 'Spring' : 'Autumn', clear: () => f.toggleIn('semester', v) }))
   f.list('department').forEach((v) => chips.push({ key: `d-${v}`, label: name(meta?.departments, 'slug', v, 'name'), clear: () => f.toggleIn('department', v) }))
   f.list('domain').forEach((v) => chips.push({ key: `t-${v}`, label: name(meta?.domains, 'slug', v, 'name'), clear: () => f.toggleIn('domain', v) }))

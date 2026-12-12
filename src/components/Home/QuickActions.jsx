@@ -1,5 +1,5 @@
 import React from 'react'
-import { FiCalendar, FiBell, FiGrid, FiSearch } from 'react-icons/fi'
+import { FiCalendar, FiClock, FiGrid, FiSearch } from 'react-icons/fi'
 import { useNavigate } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
@@ -29,12 +29,11 @@ const QuickActions = () => {
         navigate('/timetable/month', { state: { autoOpen: 'personal' } }),
     },
     {
-      id: 'set-reminder',
-      icon: <FiBell />,
-      title: 'Set reminder',
-      subtitle: 'Stay on track',
-      onClick: () =>
-        navigate('/timetable/day', { state: { autoOpen: 'reminder' } }),
+      id: 'past',
+      icon: <FiClock />,
+      title: 'Past semesters',
+      subtitle: 'What ran & how it was graded',
+      onClick: () => navigate('/past'),
     },
   ]
 
