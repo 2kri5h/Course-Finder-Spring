@@ -1,11 +1,11 @@
 {
   "files": {
     "main.css": "/Course-Finder-Spring/static/css/main.12f46d2e.css",
-    "main.js": "/Course-Finder-Spring/static/js/main.9bdf5fb9.js",
-    "static/js/49.2dc1cc2f.chunk.js": "/Course-Finder-Spring/static/js/49.2dc1cc2f.chunk.js",
+    "main.js": "/Course-Finder-Spring/static/js/main.39e4c659.js",
+    "static/js/830.17bf47d1.chunk.js": "/Course-Finder-Spring/static/js/830.17bf47d1.chunk.js",
     "static/js/199.9ae86492.chunk.js": "/Course-Finder-Spring/static/js/199.9ae86492.chunk.js",
     "static/js/952.412be15b.chunk.js": "/Course-Finder-Spring/static/js/952.412be15b.chunk.js",
-    "static/js/791.b3cd7aeb.chunk.js": "/Course-Finder-Spring/static/js/791.b3cd7aeb.chunk.js",
+    "static/js/791.9bd65915.chunk.js": "/Course-Finder-Spring/static/js/791.9bd65915.chunk.js",
     "static/js/994.54cd9309.chunk.js": "/Course-Finder-Spring/static/js/994.54cd9309.chunk.js",
     "static/css/363.ac6edee4.chunk.css": "/Course-Finder-Spring/static/css/363.ac6edee4.chunk.css",
     "static/js/363.1144dc78.chunk.js": "/Course-Finder-Spring/static/js/363.1144dc78.chunk.js",
@@ -15,6 +15,7 @@
     "static/js/397.3da3d7d8.chunk.js": "/Course-Finder-Spring/static/js/397.3da3d7d8.chunk.js",
     "static/js/116.36dfa000.chunk.js": "/Course-Finder-Spring/static/js/116.36dfa000.chunk.js",
     "static/js/705.7c96633f.chunk.js": "/Course-Finder-Spring/static/js/705.7c96633f.chunk.js",
+    "static/js/899.134cd634.chunk.js": "/Course-Finder-Spring/static/js/899.134cd634.chunk.js",
     "static/js/522.89a941be.chunk.js": "/Course-Finder-Spring/static/js/522.89a941be.chunk.js",
     "static/js/839.99d0951b.chunk.js": "/Course-Finder-Spring/static/js/839.99d0951b.chunk.js",
     "static/css/948.ac6edee4.chunk.css": "/Course-Finder-Spring/static/css/948.ac6edee4.chunk.css",
@@ -34,13 +35,14 @@
     "static/js/367.78bbbd0e.chunk.js": "/Course-Finder-Spring/static/js/367.78bbbd0e.chunk.js",
     "static/js/113.5a87f823.chunk.js": "/Course-Finder-Spring/static/js/113.5a87f823.chunk.js",
     "static/js/764.ff3ff0e0.chunk.js": "/Course-Finder-Spring/static/js/764.ff3ff0e0.chunk.js",
+    "static/js/564.f2a34008.chunk.js": "/Course-Finder-Spring/static/js/564.f2a34008.chunk.js",
     "static/js/39.a9626f22.chunk.js": "/Course-Finder-Spring/static/js/39.a9626f22.chunk.js",
     "static/js/837.5c2af6d4.chunk.js": "/Course-Finder-Spring/static/js/837.5c2af6d4.chunk.js",
-    "static/js/184.dd0e345a.chunk.js": "/Course-Finder-Spring/static/js/184.dd0e345a.chunk.js",
+    "static/js/184.de916338.chunk.js": "/Course-Finder-Spring/static/js/184.de916338.chunk.js",
     "static/js/87.018a7905.chunk.js": "/Course-Finder-Spring/static/js/87.018a7905.chunk.js",
-    "static/js/293.5f90c5c7.chunk.js": "/Course-Finder-Spring/static/js/293.5f90c5c7.chunk.js",
+    "static/js/293.30234515.chunk.js": "/Course-Finder-Spring/static/js/293.30234515.chunk.js",
     "static/js/276.e611d4c7.chunk.js": "/Course-Finder-Spring/static/js/276.e611d4c7.chunk.js",
-    "static/js/294.abc7c29f.chunk.js": "/Course-Finder-Spring/static/js/294.abc7c29f.chunk.js",
+    "static/js/294.a5bf7736.chunk.js": "/Course-Finder-Spring/static/js/294.a5bf7736.chunk.js",
     "static/media/NotFoundSearch.png": "/Course-Finder-Spring/static/media/NotFoundSearch.ad4f60cfb304b4a59a3d.png",
     "static/media/NotFound.png": "/Course-Finder-Spring/static/media/NotFound.b18bce11df8aa282478b.png",
     "service-worker.js": "/Course-Finder-Spring/service-worker.js",
@@ -51,6 +53,6 @@
   },
   "entrypoints": [
     "static/css/main.12f46d2e.css",
-    "static/js/main.9bdf5fb9.js"
+    "static/js/main.39e4c659.js"
   ]
 }
