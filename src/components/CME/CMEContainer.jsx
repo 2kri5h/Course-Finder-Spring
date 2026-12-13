@@ -452,7 +452,7 @@ const useFits = (codes) => {
   return fits
 }
 
-const Foundation = ({ st, a, cat, upsert, mine, doneSem }) => {
+const Foundation = ({ st, a, cat, upsert, remove, mine, doneSem }) => {
   const [onlyRunning, setOnlyRunning] = useState(false)
   const groups = useMemo(() => {
     if (!cat) return []
@@ -523,7 +523,7 @@ const Foundation = ({ st, a, cat, upsert, mine, doneSem }) => {
                     </div>
                     <div className="act">
                       {m ? (
-                        <Status $done={m.done}>{m.done ? `Done · S${m.sem}` : `Planned · S${m.sem}`}</Status>
+                        <Status as="button" type="button" className="status" $done={m.done} onClick={() => remove(m.id)} title="Tap to undo" aria-label={`Undo ${m.done ? 'done' : 'planned'}`}><span className="lbl">{m.done ? `Done · S${m.sem}` : `Planned · S${m.sem}`}</span><span className="undo">Undo ✕</span></Status>
                       ) : (
                         <>
                           {c.running && (
@@ -555,7 +555,7 @@ const Foundation = ({ st, a, cat, upsert, mine, doneSem }) => {
 
 /* ---------------- Concentration ---------------- */
 
-const Concentration = ({ st, a, cat, patch, upsert, mine }) => {
+const Concentration = ({ st, a, cat, patch, upsert, remove, mine }) => {
   const conc = CONCENTRATIONS.find((c) => c.id === st.conc)
   const [q, setQ] = useState('')
   const [lv, setLv] = useState('ug')
@@ -666,7 +666,7 @@ const Concentration = ({ st, a, cat, patch, upsert, mine }) => {
                     </span>
                   </div>
                   <div className="act">
-                    {m ? <Status $done={m.done}>{m.done ? 'Done' : `Planned · S${m.sem}`}</Status> : (
+                    {m ? <Status as="button" type="button" className="status" $done={m.done} onClick={() => remove(m.id)} title="Tap to undo" aria-label={`Undo ${m.done ? 'done' : 'planned'}`}><span className="lbl">{m.done ? 'Done' : `Planned · S${m.sem}`}</span><span className="undo">Undo ✕</span></Status> : (
                       <button type="button" onClick={() => upsert(c, { sem: st.currentSem, done: false, kind: 'elective' })}>
                         Plan S{st.currentSem}
                       </button>
@@ -1526,7 +1526,7 @@ const OptRow = styled.div`
     gap: 0.375rem;
   }
 
-  .act button {
+  .act button:not(.status) {
     padding: 0.3rem 0.75rem;
     color: ${({ theme }) => theme.darksecondary};
     font-weight: 600;
@@ -1538,7 +1538,7 @@ const OptRow = styled.div`
     cursor: pointer;
   }
 
-  .act button.ghost {
+  .act button.ghost:not(.status) {
     color: ${({ theme }) => theme.textColor};
     font-weight: 400;
     background: ${({ theme }) => theme.darksecondary};
@@ -1555,12 +1555,40 @@ const Tag = styled.span`
 `
 
 const Status = styled.span`
+  display: inline-grid;
   padding: 0.25rem 0.6rem;
   color: ${({ $done }) => ($done ? '#7ddc8c' : '#8fb8ff')};
   font-size: 0.75rem;
   white-space: nowrap;
   background: ${({ theme }) => theme.darksecondary};
+  border: 1px solid transparent;
   border-radius: 999px;
+  cursor: pointer;
+
+  > span {
+    grid-area: 1 / 1;
+    text-align: center;
+  }
+
+  .undo {
+    visibility: hidden;
+    color: #f08a7e;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgb(240 138 126 / 45%);
+  }
+
+  &:hover .lbl,
+  &:focus-visible .lbl {
+    visibility: hidden;
+  }
+
+  &:hover .undo,
+  &:focus-visible .undo {
+    visibility: visible;
+  }
 `
 
 const Pill = styled.span`
