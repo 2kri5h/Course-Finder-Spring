@@ -44,8 +44,8 @@ export const loadCatalog = () => {
     const list = Object.values(all).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
     const profs = new Set()
     cs.forEach((c) => c.s.forEach((x) => (x.ins || []).forEach((n) => profs.add(n))))
-    ;(g.offerings || []).forEach((o) => (o.i || []).forEach((n) => profs.add(n)))
-    const clean = [...profs].filter((n) => n && !/[IA] - /.test(n))
+    ;(g.offerings || []).forEach((o) => (o.i || []).forEach((n) => n.split(/[IAC] - /).forEach((x) => profs.add(x.trim()))))
+    const clean = [...profs].filter(Boolean)
     return { all, list, profs: clean }
   })
   return catalogPromise

@@ -27,6 +27,7 @@ const SORTS = [
   { value: 'title', label: 'Title A–Z' },
   { value: 'grade_desc', label: 'Highest average grade' },
   { value: 'grade_asc', label: 'Lowest average grade' },
+  { value: 'time_asc', label: 'Least time in class' },
   { value: 'credits_desc', label: 'Credits: high to low' },
   { value: 'credits_asc', label: 'Credits: low to high' },
   { value: 'level', label: 'Level: low to high' },

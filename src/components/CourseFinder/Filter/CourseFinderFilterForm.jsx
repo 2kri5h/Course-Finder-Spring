@@ -124,7 +124,7 @@ const CourseFinderFilterForm = () => {
 
       <Section title="CME foundation" hint="Basket courses from the CME 2026 structure — 6 credits needed from each" active={f.list('cme').length > 0} onClear={() => f.set({ cme: null })}>
         <Pills>
-          {[...BASKETS, { id: 'env', short: 'ES250 / HS250' }].map((b) => (
+          {[...BASKETS, { id: 'env_studies', short: 'ES250 / HS250' }].map((b) => (
             <Pill key={b.id} type="button" $on={f.list('cme').includes(b.id)} onClick={() => f.toggleIn('cme', b.id)}>
               {b.short} {meta?.cme?.[b.id] != null && <i>{meta.cme[b.id]}</i>}
             </Pill>

@@ -32,8 +32,8 @@ import { ButtonIconDanger } from 'components/shared/Buttons'
 import { Exam } from 'components/Timetable/ExamTimetable'
 import { API } from 'config/api'
 import { slots, rows } from 'data/timetable'
-import { coursePageUrl, hash } from 'helpers'
-import { useQueryString, useColorPicker } from 'hooks'
+import { coursePageUrl } from 'helpers'
+import { useQueryString, useCourseColors } from 'hooks'
 import { selectCourseAPILoading, selectSemesters } from 'store/courseSlice'
 import { updateTimetable } from 'store/userSlice'
 import { makeGradient } from 'styles'
@@ -507,7 +507,14 @@ const TimetableContainer = () => {
     fetchCourseData()
   }, [courseTimetableList])
 
-  const colorPicker = useColorPicker()
+  const [courseClashes, setCourseClashes] = useState([])
+  useEffect(() => {
+    let live = true
+    API.plan.week({ draft: [] }).then((r) => live && setCourseClashes(courseTimetableList.length ? r.clashes : [])).catch(() => {})
+    return () => { live = false }
+  }, [courseTimetableList])
+
+  const colorOf = useCourseColors(courseTimetableList.map((t) => t.course))
   const getEventsForView = () => {
     const events = []
 
@@ -530,7 +537,7 @@ const TimetableContainer = () => {
             endRow: slot.row.end,
             startTime: rows[slot.row.start]?.title || '08:30',
             endTime: rows[slot.row.end]?.title || '09:30',
-            color: colorPicker(hash(item.id)),
+            color: colorOf(item.course),
             slotName,
           })
         }
@@ -859,43 +866,24 @@ const TimetableContainer = () => {
 
   const todayEvents = getTodayEvents()
 
+  // courses: real meeting times from the server; planner events: overlap on the grid
   const detectClashes = () => {
-    const clashes = []
-    const eventsByDayAndTime = {}
-
-    // Filter out reminder events from clash detection
-    events
-      .filter((event) => event.type !== 'Reminder')
-      .forEach((event) => {
-        const key = `${event.dayIndex}-${event.startRow}`
-        if (!eventsByDayAndTime[key]) {
-          eventsByDayAndTime[key] = []
-        }
-        eventsByDayAndTime[key].push(event)
-      })
-
-    Object.values(eventsByDayAndTime).forEach((eventsInSlot) => {
-      if (eventsInSlot.length > 1) {
-        const dayNames = [
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-          'Friday',
-          'Saturday',
-          'Sunday',
-        ]
-        const event = eventsInSlot[0]
-        const dayName = dayNames[event.dayIndex] || 'Unknown'
-        const courseNames = eventsInSlot.map((e) => e.courseCode).join(', ')
-
-        clashes.push(
-          `Time clash on ${dayName} (${event.startTime} - ${event.endTime}): ${courseNames}`
-        )
-      }
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    const by = {}
+    courseClashes.forEach((c) => {
+      const day = names.find((n) => n.startsWith(c.day)) || c.day
+      ;(by[c.codes.join(' and ')] ??= new Set()).add(`${day} (${c.start}–${c.end})`)
     })
-
-    return clashes
+    const plan = events.filter((e) => e.type !== 'Reminder')
+    plan.forEach((x, i) => plan.slice(i + 1).forEach((y) => {
+      if ((x.courseCode && y.courseCode) || x.dayIndex !== y.dayIndex) return
+      if (x.eventDate && y.eventDate && x.eventDate !== y.eventDate) return
+      const from = x.startRow >= y.startRow ? x : y
+      const to = x.endRow <= y.endRow ? x : y
+      if (from.startRow >= to.endRow) return
+      ;(by[[x.courseCode || x.title, y.courseCode || y.title].sort().join(' and ')] ??= new Set()).add(`${names[x.dayIndex]} (${from.startTime}–${to.endTime})`)
+    }))
+    return Object.entries(by).map(([who, when]) => `${who} clash on ${[...when].join(' and ')}.`)
   }
 
   const warnings = detectClashes()
@@ -1036,8 +1024,7 @@ const TimetableContainer = () => {
             warnings.map((warning) => (
               <Alert
                 key={warning}
-                message="Warning"
-                description={warning}
+                message={warning}
                 type="warning"
                 showIcon
                 closable
@@ -1607,7 +1594,7 @@ const DayView = ({
                                 (event.slotName &&
                                   event.slotName.startsWith('L')
                                   ? 'Lab'
-                                  : 'Lecture')}
+                                  : event.type === 'Tutorial' ? 'Tutorial / lab' : 'Lecture')}
                             </EventTitle>
                             <EventTime
                               style={{
@@ -2117,7 +2104,7 @@ const WeekView = ({
                                         {event.slotName &&
                                           event.slotName.startsWith('L')
                                           ? 'Lab'
-                                          : 'Lecture'}
+                                          : event.type === 'Tutorial' ? 'Tutorial / lab' : 'Lecture'}
                                       </div>
                                     </div>
                                   </div>

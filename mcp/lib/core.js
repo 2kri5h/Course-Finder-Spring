@@ -47,7 +47,7 @@ export function build(raw, grades) {
     const code = norm(c.c)
     const basket = basketOf(code)
     const sections = c.s.map((s) => ({
-      div: s.div || 'Main', minorOnly: s.div === 'M', half: s.term || '', rooms: s.rooms || [], limit: s.lim ?? null, ins: s.ins || [],
+      div: s.div || 'Main', minorOnly: /^M($| \+ )/.test(s.div), half: s.term || '', rooms: s.rooms || [], limit: s.lim ?? null, ins: s.ins || [],
       meets: s.meets.map(([d, l, a, b]) => ({ d, l, a: mins(a), b: mins(b) })),
     }))
     return {

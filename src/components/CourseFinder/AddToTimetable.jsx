@@ -6,6 +6,7 @@ import styled from 'styled-components/macro'
 
 import { toast } from 'components/shared'
 import { API } from 'config/api'
+import { clashText } from 'config/localStore'
 import { selectAllTimetable, updateTimetable } from 'store/userSlice'
 
 const fmt = (meets) => {
@@ -86,7 +87,7 @@ const AddToTimetable = ({ course, block = false, backupFor = null }) => {
       dispatch(updateTimetable(item.id))
       const clash = res?.clashes ?? []
       if (clash.length)
-        toast({ status: 'warning', content: `Added ${course.code} — clashes with ${clash.join(', ')}` })
+        toast({ status: 'warning', content: `Added ${course.code} — clashes with ${clashText(res.detail) || clash.join(', ')}` })
       else toast({ status: 'success', content: `Added ${course.code}${items.length > 1 ? ` (${item.division})` : ''} to timetable` })
     } catch (e) {
       toast({ status: 'error', content: String(e) })

@@ -11,6 +11,7 @@ import {
   AcademicCap,
   Archive,
   InformationCircle,
+  LightBulb,
 } from '@styled-icons/heroicons-outline'
 import { ContactSupport } from '@styled-icons/material-outlined'
 import { useSelector } from 'react-redux'
@@ -44,6 +45,7 @@ const Menu = () => {
         iconSize={iconSize}
         to="/courses"
       />
+      <MenuItem title="Plan" icon={LightBulb} iconSize={iconSize} to="/plan" />
       <MenuItem title="CME" icon={AcademicCap} iconSize={iconSize} to="/cme" />
       {!isMobile && (
         <MenuItem
@@ -64,12 +66,14 @@ const Menu = () => {
 
       {!isMobile && <Divider margin="1rem 0" />}
 
-      <MenuItem
-        title="Favourites"
-        icon={Bookmark}
-        iconSize={iconSize}
-        to="/favourites"
-      />
+      {!isMobile && (
+        <MenuItem
+          title="Favourites"
+          icon={Bookmark}
+          iconSize={iconSize}
+          to="/favourites"
+        />
+      )}
       {!isMobile && profile.user.isStaff && (
         <MenuItem
           title="Admin"

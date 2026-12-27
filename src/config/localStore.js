@@ -58,6 +58,20 @@ export const COMPARE_MAX = 4
 /* ---- saved searches ---- */
 export const SAVED = 'cf-saved-searches'
 
+/* ---- plan page ---- */
+export const DRAFT = 'cf-draft' // [timetable ids]
+export const PLAN_PREFS = 'cf-plan-prefs'
+
+/* ---- grade pop-up ---- */
+export const openGrades = (course) => window.dispatchEvent(new CustomEvent('cf-open-grades', { detail: { code: course.code, title: course.title, instructors: course.instructors || [] } }))
+
+// "MG405 on Wed 08:00–09:25 and Fri 08:00–09:25"
+export const clashText = (detail) => {
+  const by = {}
+  ;(detail || []).forEach((d) => { (by[d.code] ??= new Set()).add(`${d.day} ${d.start}–${d.end}`) })
+  return Object.entries(by).map(([c, t]) => `${c} on ${[...t].join(' and ')}`).join('; ')
+}
+
 /* ---- shared actions (kept here so components don't import each other) ---- */
 export const openPalette = () => window.dispatchEvent(new Event('cf-open-palette'))
 

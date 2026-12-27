@@ -194,6 +194,11 @@ export const API = {
     filters: async () => APIInstance.get('/meta/filters'),
   },
 
+  plan: {
+    recommend: async (payload) => APIInstance.post('/recommend', payload),
+    week: async ({ draft }) => APIInstance.post('/plan', { draft }),
+  },
+
   grades: {
     read: async ({ code }) => APIInstance.get(`/grades/${encodeURIComponent(code)}`),
   },

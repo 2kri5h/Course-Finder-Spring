@@ -17,6 +17,7 @@ const Professors = lazy(() => import('pages/Professors'))
 const PastSemesters = lazy(() => import('pages/PastSemesters'))
 const Compare = lazy(() => import('pages/Compare'))
 const CME = lazy(() => import('pages/CME'))
+const Plan = lazy(() => import('pages/Plan'))
 const Logout = lazy(() => import('pages/Logout'))
 const Settings = lazy(() => import('pages/Settings'))
 const Timetable = lazy(() => import('pages/Timetable')) // This points to your TimetableContainer
@@ -43,6 +44,7 @@ export const DashboardRoutes = () => (
     <Route path="/past" element={<PastSemesters />} />
     <Route path="/compare" element={<Compare />} />
     <Route path="/cme" element={<CME />} />
+    <Route path="/plan" element={<Plan />} />
     <Route path="/professors">
       <Route path="" element={<Professors />} />
       <Route path=":name" element={<Professors />} />

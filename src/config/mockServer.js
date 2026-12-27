@@ -85,19 +85,23 @@ async function loadDB() {
   if (!loading) {
     loading = fetch(`${process.env.PUBLIC_URL}/courses.json`).then((r) => r.json()).then((raw) => {
       let tid = 1
+      const alias = {}
       const courses = raw.map((c) => {
         const code = c.c.replace(/\s+/g, '')
         const dcode = c.d
         const deptName = DEPT_NAMES[dcode] || dcode
         const timetable = c.s.map((s) => {
           const labels = [...new Set(s.meets.map((m) => m[1]))]
-          const lec = labels.filter((l) => !/^X[1-3]$/.test(l) || labels.every((x) => /^X/.test(x)))
+          const lec = s.tt ? labels.filter((l) => !s.tt.includes(l)) : labels.filter((l) => !/^X[1-3]$/.test(l) || labels.every((x) => /^X/.test(x)))
+          const id = s.i ?? tid
+          tid += 1
+          ;(s.o || []).forEach((x) => { alias[x] = id })
           const tut = labels.filter((l) => !lec.includes(l))
           // custom: L-slot courses whose meets don't match a named lab slot fall back to raw labels
           return {
-            id: tid++,
+            id,
             course: code,
-            division: s.div ? (s.div === 'M' ? 'M (Minor)' : s.div) : 'Main',
+            division: s.div ? (/^M($| \+ )/.test(s.div) ? s.div.replace(/^M/, 'M (Minor)') : s.div) : 'Main',
             lectureSlots: lec,
             tutorialSlots: tut,
             lectureVenue: (s.rooms || []).join(', '),
@@ -141,7 +145,7 @@ async function loadDB() {
           resources: [],
           domains: domainsOf(c.n, c.desc || '', dcode),
           cmeBasket: basketOf(code)?.name || (ENV_STUDIES.includes(code) ? 'Env. studies (Sem 3)' : null),
-          _cme: basketOf(code)?.id || (ENV_STUDIES.includes(code) ? 'env' : null),
+          _cme: basketOf(code)?.id || (ENV_STUDIES.includes(code) ? 'env_studies' : null),
           typeGroup: TYPE_GROUP(c.t),
           instructors: [...new Set(c.s.flatMap((s) => s.ins))],
           slotGroups: [...new Set(c.s.flatMap((s) => s.meets.map((m) => (/^\d/.test(m[1]) ? m[1].replace(/[A-Z]$/, '') : m[1]))))],
@@ -164,6 +168,10 @@ async function loadDB() {
         byCode[c.spacedCode.replace(/\s+/g, '').toUpperCase()] = c
         c.semester[0].timetable.forEach((t) => { ttById[t.id] = t })
       })
+      // lecture and tutorial rows are now joined: point saved ids at the joined division
+      const st = store.get()
+      const fix = (l) => [...new Set(l.map((x) => alias[x] ?? x))]
+      if ([...st.timetable, ...Object.values(st.backups).flat()].some((x) => alias[x])) store.set({ ...st, timetable: fix(st.timetable), backups: Object.fromEntries(Object.entries(st.backups).map(([k, l]) => [k, fix(l)])) })
       const depts = {}
       courses.forEach((c) => { depts[c.department.slug] = c.department })
       db = { courses, byCode, ttById, departments: Object.values(depts).sort((a, b) => a.name.localeCompare(b.name)) }
@@ -182,7 +190,10 @@ async function loadGrades() {
     gradesLoading = fetch(`${process.env.PUBLIC_URL}/grades.json`).then((r) => r.json()).then((g) => {
       const byCode = {}
       const byProf = {}
+      // the source glues names with a role letter: "Puja PadhiI - Radeef Chundakkadan"
+      const split = (l) => [...new Set((l || []).flatMap((n) => n.split(/[IAC] - /)).map((n) => n.trim()).filter(Boolean))]
       g.offerings.forEach((o) => {
+        o.i = split(o.i)
         const off = { code: normCode(o.c), spacedCode: o.c, title: o.n, semester: o.s, semKey: o.k, instructors: o.i, counts: o.x, mean: o.m, students: o.t }
         ;(byCode[off.code] ??= []).push(off)
         o.i.forEach((p) => (byProf[p] ??= []).push(off))
@@ -244,6 +255,136 @@ function backupView() {
 }
 const clashes = (meets, half, mine) =>
   [...new Set(mine.filter((y) => halfOk(half, y.half) && meets.some((x) => x.d === y.d && x.a < y.b && y.a < x.b)).map((y) => y.code))]
+
+const toHM = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+// every overlapping stretch between two sections
+const overlapsOf = (ms, half, other) =>
+  other.filter((y) => halfOk(half, y.half)).flatMap((y) => ms.filter((x) => x.d === y.d && x.a < y.b && y.a < x.b).map((x) => ({ code: y.code, day: y.d, start: toHM(Math.max(x.a, y.a)), end: toHM(Math.min(x.b, y.b)) })))
+// class time per week in minutes, counting overlapping meetings once
+const weekMins = (ms) => {
+  const last = {}
+  return [...ms].sort((x, y) => x.a - y.a).reduce((n, m) => {
+    const from = Math.max(m.a, last[m.d] || 0)
+    last[m.d] = Math.max(m.b, last[m.d] || 0)
+    return n + Math.max(0, m.b - from)
+  }, 0)
+}
+const minWeek = (c) => { const l = c._meets.filter((m) => m.length).map(weekMins); return l.length ? Math.min(...l) : null }
+const meetsWithCode = (ids) => ids.flatMap((id) => { const t = db.ttById[id]; return t ? meetsOf(id).map((m) => ({ ...m, half: t.half, code: t.course })) : [] })
+
+/* ---- "For you" ranking ---- */
+const wordRe = (w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+const topicScorer = (interest) => {
+  const dom = DOMAINS.find(([n]) => n.toLowerCase() === String(interest).toLowerCase().trim())
+  if (dom) {
+    const res = dom[1].map(wordRe)
+    return (c) => {
+      const t = c.title.toLowerCase()
+      const inT = res.filter((r) => r.test(t)).length
+      const inD = res.filter((r) => r.test(c._desc)).length
+      const home = dom[2].includes(c.department.code)
+      if (!inT && inD < 2 && !home) return 0
+      return Math.min(1, (inT ? 0.62 : 0) + Math.min(inT - 1, 1) * (inT ? 0.13 : 0) + Math.min(inD, 4) * 0.07 + (home ? 0.22 : 0))
+    }
+  }
+  const stop = ['and', 'of', 'the', 'in', 'for', 'to', 'a', 'course', 'courses']
+  const toks = String(interest).toLowerCase().split(/[^a-z0-9+]+/).filter((t) => t && !stop.includes(t))
+  const res = toks.map(wordRe)
+  return (c) => {
+    if (!res.length) return 0
+    const t = c.title.toLowerCase()
+    const inT = res.filter((r) => r.test(t)).length
+    const all = res.every((r) => r.test(t) || r.test(c._desc) || r.test(c._ins))
+    return all ? 0.4 + 0.6 * (inT / res.length) : 0
+  }
+}
+const NOT_CLASS = /seminar|project|supervised learning|thesis|dissertation|internship|practical training/i
+
+function recommend(b = {}) {
+  const saved = store.get().timetable
+  const draft = (b.draft || []).map(Number)
+  const busy = meetsWithCode([...saved, ...draft])
+  const savedCodes = new Set(saved.map((id) => db.ttById[id]?.course))
+  const draftCodes = new Set(draft.map((id) => db.ttById[id]?.course))
+  const skip = new Set((b.exclude || []).map(normCode))
+  const baskets = b.baskets || []
+  const conc = b.conc || []
+  const pool = db.courses.filter((c) => {
+    if (savedCodes.has(c.code) || skip.has(c.code)) return false
+    if (!c._meets.some((m) => m.length)) return false
+    if (NOT_CLASS.test(`${c.title} ${c.type}`)) return false
+    if (b.level !== 'all' && c.level >= 500) return false
+    if (b.max && c.credits > +b.max) return false
+    if (b.half && !c.isHalfSemester) return false
+    if (b.slot && !c.slotGroups.includes(b.slot)) return false
+    return true
+  })
+  const card = (c, topic) => {
+    // best division: fewest clashes, then least time in class
+    const tt = c.semester[0].timetable
+    const main = tt.some((t) => !t.division.startsWith('M (') && t.meets.length)
+    const others = busy.filter((m) => m.code !== c.code)
+    const opts = tt.map((t, i) => ({ t, ms: c._meets[i] })).filter(({ t, ms }) => ms.length && (!main || !t.division.startsWith('M (')))
+      .map((o) => ({ ...o, cl: overlapsOf(o.ms, o.t.half, others), mins: weekMins(o.ms) }))
+      .sort((x, y) => new Set(x.cl.map((z) => z.code)).size - new Set(y.cl.map((z) => z.code)).size || x.mins - y.mins)
+    const o = opts[0]
+    const g = c.grade?.mean != null ? Math.max(0, Math.min(1, (smoothed(c, 7) - 5.5) / 3.5)) : 0.45
+    const basket = baskets.includes(c._cme)
+    const inConc = conc.includes(c.department.code)
+    const seen = {}
+    o.ms.forEach((m) => { const k = `${toHM(m.a)}–${toHM(m.b)}`; (seen[k] ??= []).push(m.d) })
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    return {
+      code: c.code, title: c.title, dept: c.department.name, credits: c.credits, grade: c.grade ? { mean: c.grade.mean, students: c.grade.students } : null,
+      instructors: o.t.professor, id: o.t.id, division: o.t.division, divisions: tt.length, minutes: o.mins,
+      when: Object.entries(seen).map(([k, d]) => `${d.sort((x, y) => DAYS.indexOf(x) - DAYS.indexOf(y)).join(', ')} ${k}`).join(' · '),
+      slots: [...new Set(o.ms.map((m) => (/^\d/.test(m.l) ? m.l.replace(/[A-Z]$/, '') : m.l)))].map((x) => (/^\d+$/.test(x) ? `Slot ${x}` : x)).join(' / '),
+      clashes: o.cl, basket: basket ? c.cmeBasket : null, conc: inConc, half: c.isHalfSemester, minor: !main,
+      spring: c.offered.pattern === 'spring' && c.offered.spring > 1, consent: c.needsConsent, prereq: c.eligibility?.prerequisites || null,
+      drafted: draftCodes.has(c.code),
+      score: 0.5 * topic + 0.32 * g + (basket ? 0.14 : inConc ? 0.08 : 0) + (c.offered.pattern === 'spring' ? 0.04 : 0),
+    }
+  }
+  const sorters = {
+    best: (x, y) => y.score - x.score,
+    grade: (x, y) => smoothed(db.byCode[y.code], -1) - smoothed(db.byCode[x.code], -1),
+    time: (x, y) => x.minutes - y.minutes || y.score - x.score,
+  }
+  const finish = (l) => {
+    const fit = b.fits === false ? l : l.filter((x) => x.drafted || !x.clashes.length)
+    return { total: fit.length, hidden: l.length - fit.length, courses: fit.sort(sorters[b.sort] || sorters.best).slice(0, 30) }
+  }
+  const groups = []
+  if (baskets.length) groups.push({ key: 'baskets', ...finish(pool.filter((c) => baskets.includes(c._cme)).map((c) => card(c, 1))) })
+  if (b.dept) groups.push({ key: `dept:${b.dept}`, ...finish(pool.filter((c) => c.department.slug === b.dept).map((c) => card(c, 0.6))) })
+  ;(b.interests || []).forEach((i) => {
+    const f = topicScorer(i)
+    groups.push({ key: `int:${i}`, ...finish(pool.map((c) => ({ c, s: f(c) })).filter((x) => x.s > 0).map((x) => card(x.c, x.s))) })
+  })
+  return groups
+}
+
+function weekPlan(draft = []) {
+  const saved = store.get().timetable.filter((id) => db.ttById[id])
+  const savedCodes = new Set(saved.map((id) => db.ttById[id].course))
+  const mine = [...saved.map((id) => ({ id, draft: false })), ...draft.map(Number).filter((id) => db.ttById[id] && !savedCodes.has(db.ttById[id].course)).map((id) => ({ id, draft: true }))]
+  const all = mine.map((x) => ({ ...x, code: db.ttById[x.id].course }))
+  const entries = all.map((x) => {
+    const c = db.byCode[x.code]
+    const t = db.ttById[x.id]
+    const others = meetsWithCode(all.filter((y) => y.code !== x.code).map((y) => y.id))
+    return {
+      id: x.id, draft: x.draft, code: x.code, title: c.title, credits: c.credits || 0, division: t.division, professor: t.professor, room: t.lectureVenue, half: t.half,
+      meets: meetsOf(x.id).map((m) => ({ day: m.d, slot: m.l, a: m.a, b: m.b })),
+      clashes: overlapsOf(meetsOf(x.id), t.half, others),
+      options: c.semester[0].timetable.map((o, i) => ({ id: o.id, division: o.division, clashes: clashes(c._meets[i], o.half, others) })),
+    }
+  })
+  const seen = new Set()
+  const pairs = entries.flatMap((e) => e.clashes.map((k) => ({ codes: [e.code, k.code].sort(), day: k.day, start: k.start, end: k.end })))
+    .filter((p) => { const k = `${p.codes.join()}${p.day}${p.start}`; if (seen.has(k)) return false; seen.add(k); return true })
+  return { entries, clashes: pairs }
+}
 
 // rank by grade with a pull toward the overall mean for small classes (a 2-student 10.0 shouldn't top the list)
 let GLOBAL_MEAN = null
@@ -355,6 +496,7 @@ function listCourses(params = {}) {
     credits_asc: (a, b) => a.credits - b.credits || byCode(a, b),
     seats: (a, b) => b.regLimit - a.regLimit || byCode(a, b),
     level: (a, b) => a.level - b.level || byCode(a, b),
+    time_asc: (a, b) => (minWeek(a) ?? 1e9) - (minWeek(b) ?? 1e9) || byCode(a, b),
     grade_desc: (a, b) => smoothed(b, -1) - smoothed(a, -1) || byCode(a, b),
     grade_asc: (a, b) => smoothed(a, 99) - smoothed(b, 99) || byCode(a, b),
   }
@@ -433,6 +575,7 @@ async function route(method, url, params, body) {
   if ((m = path.match(/^\/accounts\/profile\/timetable\/(\d+)$/))) {
     const id = +m[1]; const s = store.get()
     let clash = []
+    let detail = []
     if (method === 'put') {
       const t = db.ttById[id]
       const c = t && db.byCode[t.course]
@@ -441,9 +584,10 @@ async function route(method, url, params, body) {
         s.timetable = s.timetable.filter((x) => db.ttById[x]?.course !== c.code)
         store.set(s)
         clash = clashes(c._meets[idx] || [], t.half, myMeets())
+        detail = overlapsOf(c._meets[idx] || [], t.half, myMeets())
       }
       const s2 = store.get(); if (!s2.timetable.includes(id)) s2.timetable.push(id); store.set(s2)
-      return { clashes: clash }
+      return { clashes: clash, detail }
     }
     const gone = db.ttById[id]?.course
     s.timetable = s.timetable.filter((x) => x !== id)
@@ -517,6 +661,8 @@ async function route(method, url, params, body) {
     store.set(s)
     return backupView()
   }
+  if (path === '/recommend') return recommend(body || {})
+  if (path === '/plan') return weekPlan(body?.draft || [])
   if (path === '/fits') {
     const codes = csv(params?.codes).map(normCode)
     const s = store.get()

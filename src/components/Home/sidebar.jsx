@@ -9,8 +9,7 @@ import { toast } from 'components/shared'
 import EplannerAPI from 'components/Timetable/eplannerAPI'
 import { API } from 'config/api'
 import { slots, rows } from 'data/timetable'
-import { hash } from 'helpers'
-import { useColorPicker } from 'hooks'
+import { useCourseColors } from 'hooks'
 import { selectSemesters } from 'store/courseSlice'
 
 const Sidebar = () => {
@@ -32,7 +31,7 @@ const Sidebar = () => {
     reminder: [],
   })
 
-  const colorPicker = useColorPicker()
+  const colorOf = useCourseColors(courseTimetableList.map((t) => t.course))
 
   // Fetch user timetable
   const fetchUserTimetable = useCallback(async (_semester) => {
@@ -112,7 +111,7 @@ const Sidebar = () => {
             endRow: slot.row.end,
             startTime: rows[slot.row.start]?.title || '08:30',
             endTime: rows[slot.row.end]?.title || '0',
-            color: colorPicker(hash(item.id)),
+            color: colorOf(item.course),
             slotName,
           })
         }

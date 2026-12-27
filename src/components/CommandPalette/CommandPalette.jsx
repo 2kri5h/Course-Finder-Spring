@@ -23,6 +23,7 @@ const PAGES = [
   { label: 'Home', to: '/', icon: Home, keys: 'home dashboard' },
   { label: 'Courses', to: '/courses', icon: BookOpen, keys: 'courses browse find search filter' },
   { label: 'Timetable', to: '/timetable/week', icon: Calendar, keys: 'timetable schedule week clash plan' },
+  { label: 'Plan my semester', to: '/plan', icon: Calendar, keys: 'plan recommend recommender suggestions for you interests draft timetable' },
   { label: 'CME planner', to: '/cme', icon: UserGroup, keys: 'cme multidisciplinary foundation basket concentration planner completed credits facad' },
   { label: 'Professors', to: '/professors', icon: UserGroup, keys: 'professors profs faculty instructors' },
   { label: 'Past semesters', to: '/past', icon: Clock, keys: 'past semesters history autumn spring archive' },

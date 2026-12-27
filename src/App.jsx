@@ -10,6 +10,7 @@ import { selectAuthLoading } from 'store/authSlice';
 import { selectTheme } from 'store/settingsSlice';
 import { themes, GlobalStyles } from 'styles';
 
+const GradeModal = lazy(() => import('components/shared/GradeModal'));
 const CommandPalette = lazy(() => import('components/CommandPalette/CommandPalette'));
 
 import './index.css';
@@ -43,6 +44,7 @@ const App = () => {
         </Suspense>
         <Suspense fallback={null}>
           <CommandPalette />
+          <GradeModal />
         </Suspense>
         <CompareTray />
       </ThemeProvider>

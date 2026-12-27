@@ -10,7 +10,7 @@ import { useColorPicker } from 'hooks'
 import { device, fontSize } from 'styles/responsive'
 
 import { toast } from 'components/shared'
-import { COMPARE, COMPARE_MAX, toggleCompare, useLocal } from 'config/localStore'
+import { COMPARE, COMPARE_MAX, openGrades, toggleCompare, useLocal } from 'config/localStore'
 
 import AddToTimetable from './AddToTimetable'
 
@@ -94,7 +94,7 @@ const CourseItem = ({ courseData }) => {
       </Meta>
 
       {grade?.mean != null && (
-        <GradeRow to={`${coursePageUrl(code, title)}#grading`} title="See grading history">
+        <GradeRow type="button" onClick={() => openGrades(courseData)} title="See grade stats">
           <span className="avg" style={{ color: meanColor(grade.mean) }}>
             {grade.mean.toFixed(2)}
             <small>avg</small>
@@ -241,8 +241,14 @@ const Meta = styled.div`
   }
 `
 
-const GradeRow = styled(Link)`
+const GradeRow = styled.button`
   display: flex;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
   gap: 0.75rem;
   align-items: center;
   margin-top: 0.625rem;

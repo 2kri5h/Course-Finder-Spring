@@ -1,5 +1,5 @@
 import React from 'react'
-import { FiAward, FiCalendar, FiClock, FiGrid, FiSearch, FiUsers } from 'react-icons/fi'
+import { FiAward, FiBookmark, FiCalendar, FiCompass, FiClock, FiGrid, FiSearch, FiUsers } from 'react-icons/fi'
 import { useNavigate } from 'react-router-dom'
 import styled from 'styled-components/macro'
 
@@ -12,6 +12,13 @@ const QuickActions = () => {
       title: 'Find courses',
       subtitle: 'Filter by slot, topic, prof',
       onClick: () => navigate('/courses'),
+    },
+    {
+      id: 'plan',
+      icon: <FiCompass />,
+      title: 'Plan my sem',
+      subtitle: 'Picks for you, tried in your week',
+      onClick: () => navigate('/plan'),
     },
     {
       id: 'timetable',
@@ -34,6 +41,13 @@ const QuickActions = () => {
       title: 'CME planner',
       subtitle: 'Baskets, credits & rules',
       onClick: () => navigate('/cme'),
+    },
+    {
+      id: 'favourites',
+      icon: <FiBookmark />,
+      title: 'Favourites',
+      subtitle: 'Courses you bookmarked',
+      onClick: () => navigate('/favourites'),
     },
     {
       id: 'profs',
@@ -89,8 +103,8 @@ const ActionsGrid = styled.div`
   gap: 1rem;
   width: 100%;
 
-  /* Large screens: 3 in a row */
-  grid-template-columns: repeat(3, 1fr);
+  /* Large screens: 4 in a row */
+  grid-template-columns: repeat(4, 1fr);
 
   /* Medium screens: 2 per row */
   @media (max-width: 1200px) {
