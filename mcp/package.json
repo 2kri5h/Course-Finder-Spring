@@ -1,0 +1,9 @@
+{
+  "name": "course-finder-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server for the IIT Bombay Spring 2026-27 Course Finder",
+  "engines": { "node": "22.x" },
+  "scripts": { "start": "node dev.js" }
+}
