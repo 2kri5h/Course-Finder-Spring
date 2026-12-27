@@ -109,6 +109,35 @@ function pickSections(D, picks) {
   return { picked: best ? best.acc : [], unknown }
 }
 
+/* ---------- prerequisites & equivalents ---------- */
+const codesIn = (t) => [...String(t || '').matchAll(/\b([A-Z]{2,4})\s?-?(\d{3,4}[A-Z]?)\b/g)].map((m) => m[1] + m[2])
+// a course counts as done if it, or a listed equivalent, is done
+function doneSet(D, codes) {
+  const out = new Set(codes)
+  codes.forEach((c) => codesIn(D.byCode[c]?.e.equivalents).forEach((x) => out.add(x)))
+  D.list.forEach((c) => { if (codesIn(c.e.equivalents).some((x) => codes.includes(x))) out.add(c.code) })
+  return out
+}
+// 'met', 'missing: ...' or 'check: ...' when the ASC text is not a plain AND/OR of codes
+function prereqStatus(text, done) {
+  if (!text) return null
+  const toks = String(text).toUpperCase().match(/[A-Z]{2,4}\s?-?\d{3,4}[A-Z]?|\bAND\b|\bOR\b|[()]|[^\s()]+/g) || []
+  let i = 0
+  let odd = false
+  const atom = () => {
+    const t = toks[i++]
+    if (t === '(') { const v = or(); if (toks[i] === ')') i++; else odd = true; return v }
+    if (t && /^[A-Z]{2,4}\s?-?\d{3,4}[A-Z]?$/.test(t)) return done.has(norm(t))
+    odd = true
+    return false
+  }
+  const and = () => { let v = atom(); while (toks[i] === 'AND') { i++; const r = atom(); v = v && r } return v }
+  function or() { let v = and(); while (toks[i] === 'OR') { i++; const r = and(); v = v || r } return v }
+  const v = or()
+  if (odd || i < toks.length) return `check: ${text}`
+  return v ? 'met' : `missing: ${text}`
+}
+
 /* ---------- views ---------- */
 const PATTERN = { spring: 'usually spring only', autumn: 'usually autumn', both: 'both semesters', new: 'no past record' }
 const brief = (c) => ({
@@ -121,6 +150,8 @@ const brief = (c) => ({
   divisions: c.sections.map((s) => `${s.div}${s.minorOnly ? ' (minor students)' : ''}${s.half ? ` [${s.half === 'F' ? 'first' : 'second'} half]` : ''}: ${whenOf(s)}${s.ins.length ? ` - ${s.ins.join(', ')}` : ''}`),
   link: `${SITE}/courses/${c.code}`,
 })
+
+const c_pre = (c, done) => (c.e.prerequisites ? { prerequisite_status: prereqStatus(c.e.prerequisites, done) } : {})
 
 const matcher = (q) => {
   const toks = String(q || '').toLowerCase().split(/[^a-z0-9&+]+/).filter((t) => t && !['and', 'or', 'of', 'the', 'in', 'for', 'to', 'a', 'course', 'courses'].includes(t))
@@ -142,6 +173,197 @@ const matcher = (q) => {
   }
 }
 const smooth = (c, mean) => (c.g ? (c.g.m * c.g.n + mean * 40) / (c.g.n + 40) : -1)
+
+/* ---------- CME progress ---------- */
+function progress(D, a) {
+  const fy = new Set((a.first_year_courses || []).map(norm))
+  const assumed = []
+  const ignored = []
+  const seen = new Set()
+  const read = (list, done) => (list || []).map((x) => {
+    const [c, v] = String(x).split('=')
+    const code = norm(c)
+    if (seen.has(code)) return null
+    seen.add(code)
+    if (fy.has(code)) { ignored.push(code); return null }
+    const known = D.byCode[code]
+    const cr = v != null && v !== '' ? Number(v) : known?.cr
+    if (v != null && !Number.isFinite(cr)) throw new Error(`Credits in "${x}" are not a number`)
+    if (cr == null) assumed.push(code)
+    const pre = code.match(/^[A-Z]+/)?.[0] || ''
+    return { code, title: known?.title || D.past[code]?.[0]?.n || null, cr: cr ?? 6, dept: known?.dept || ALIAS[pre] || pre, done, found: !!(known || D.past[code]) }
+  }).filter(Boolean)
+  const all = [...read(a.completed, true), ...read(a.planned, false)]
+  const fill = Object.fromEntries(BASKETS.map((b) => [b.id, { done: 0, planned: 0, courses: [] }]))
+  const electives = []
+  all.forEach((e) => {
+    const b = basketOf(e.code)
+    if (ENV_STUDIES.includes(e.code)) return
+    const f = b && fill[b.id]
+    if (f && f.done + f.planned < BASKET_CR) { f[e.done ? 'done' : 'planned'] += e.cr; f.courses.push(e.code + (e.done ? '' : ' (planned)')) } else electives.push(e)
+  })
+  const baskets = BASKETS.map((b) => {
+    const f = fill[b.id]
+    const t = f.done + f.planned
+    return {
+      basket: b.name, credits: `${t}/${BASKET_CR}`, status: f.done >= BASKET_CR ? 'done' : t >= BASKET_CR ? 'planned' : 'short', courses: f.courses,
+      ...(t < BASKET_CR && { running_this_spring: D.list.filter((c) => c.basket === b.id && !seen.has(c.code) && !fy.has(c.code)).map((c) => `${c.code} ${c.title} (${c.cr} cr${c.g ? `, avg ${c.g.m}` : ''})`) }),
+    }
+  })
+  const dep = {}
+  const lean = {}
+  electives.forEach((e) => {
+    dep[e.dept] = (dep[e.dept] || 0) + e.cr
+    const k = CONCENTRATIONS.find((c) => c.depts.includes(e.dept))?.name || 'Other'
+    lean[k] = (lean[k] || 0) + e.cr
+  })
+  const warnings = []
+  baskets.filter((b) => b.status === 'short').forEach((b) => warnings.push(`${b.basket} basket has ${b.credits} credits`))
+  const env = ENV_STUDIES.filter((c) => !seen.has(c))
+  if (env.length) warnings.push(`${env.join(' and ')} missing (Sem 3 requirement, 3 credits each)`)
+  Object.entries(dep).forEach(([d, c]) => c > DEPT_CAP && warnings.push(`${c} elective credits from ${d}: over the ${DEPT_CAP}-credit department cap`))
+  if (a.minor_department) {
+    const m = deptOf(a.minor_department)
+    const cn = CONCENTRATIONS.find((c) => c.id === a.concentration)
+    if (cn?.depts.includes(m)) warnings.push(`A minor in ${m} falls inside the ${cn.name} concentration; it must be outside`)
+    const dbl = BASKETS.flatMap((b) => fill[b.id].courses.map((x) => x.split(' ')[0])).filter((c) => all.find((e) => e.code === c)?.dept === m)
+    if (dbl.length) warnings.push(`${dbl.join(', ')} already count as foundation, so they cannot also count for the ${m} minor`)
+  }
+  const nf = all.filter((e) => !e.found).map((e) => e.code)
+  if (nf.length) warnings.push(`No record found for ${nf.join(', ')}: check the code`)
+  const extra = (a.seminars || 0) * 4 + (a.projects || 0) * 6 + (a.lab_slp_pt ? 18 : 0)
+  const sum = (d) => all.filter((e) => e.done === d).reduce((s, e) => s + e.cr, 0)
+  const first = a.first_year_done === false ? 0 : FIRST_YEAR
+  const total = first + sum(true) + sum(false) + extra
+  return {
+    credits: { first_year: first, completed: sum(true), planned: sum(false), seminars_projects_lab: extra, total, remaining: Math.max(0, TOTAL - total), degree: TOTAL },
+    baskets, env_studies: ENV_STUDIES.map((c) => ({ code: c, status: !seen.has(c) ? 'missing' : all.find((e) => e.code === c)?.done ? 'done' : 'planned' })),
+    electives: { courses: electives.map((e) => `${e.code}${e.title ? ` ${e.title}` : ''} (${e.cr} cr${e.done ? '' : ', planned'})`), slots_needed: a.lab_slp_pt ? 18 : 21, filled: electives.length },
+    seminars: `${a.seminars || 0}/4`, projects: `${a.projects || 0}/2`,
+    elective_credits_by_department: dep, concentration_lean: lean, warnings,
+    notes: [
+      'Courses beyond the first 6 credits in a basket are counted as electives.',
+      'Concentration lean is by department and approximate; the IDPC and the faculty advisor decide what counts.',
+      ...(assumed.length ? [`Assumed 6 credits for ${assumed.join(', ')} (not running this Spring); pass CODE=credits to correct it.`] : []),
+      ...(ignored.length ? [`Left out as first-year courses: ${ignored.join(', ')}`] : []),
+    ],
+  }
+}
+
+/* ---------- transcript ---------- */
+const POINTS = { AP: 10, AA: 10, AB: 9, BB: 8, BC: 7, CC: 6, CD: 5, DD: 4, FF: 0, FR: 0 }
+const gradeKind = (g) => {
+  if (!g || /^(-+|NA|IP|II|I|TBA)$/.test(g)) return 'pending'
+  if (/^(FF|FR|NP|DX|XX|W|F|DR)$/.test(g)) return 'failed'
+  if (/^AU/.test(g)) return 'audit'
+  if (g in POINTS || /^(PP|P)$/.test(g)) return 'passed'
+  return 'unknown'
+}
+const words = (t) => new Set(String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3))
+const near = (a, b) => { // one character changed, added or dropped: a typical misread
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)
+}
+function transcript(D, a) {
+  if (!Array.isArray(a.semesters) || !a.semesters.length) throw new Error('Give at least one semester')
+  const r_first = (n) => (n <= 2 ? '. Fine if it is an older first-year course' : '. Check the code')
+  const known = (c) => D.byCode[c]?.title || D.past[c]?.[0]?.n || null
+  const check = []
+  // letters read in place of digits, as in EC1O1 or CS10I
+  const fixCode = (c) => {
+    if (known(c)) return c
+    const m = c.match(/^([A-Z]{2,3})([0-9OQILSB]{3,4})$/)
+    const f = m && m[1] + m[2].replace(/[OQ]/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8')
+    return f && known(f) ? f : c
+  }
+  const rows = a.semesters.flatMap((s) => {
+    if (!s || !Number.isInteger(s.semester) || s.semester < 1 || s.semester > 10) throw new Error('Each semester needs a "semester" number: 1 for the first semester of first year, 3 for the first one in CME')
+    if (!Array.isArray(s.courses) || s.courses.length > 25) throw new Error(`Semester ${s.semester} needs a "courses" list`)
+    return s.courses.map((c) => {
+      const code = fixCode(norm(c?.code))
+      if (!code) throw new Error(`A course in semester ${s.semester} has no code`)
+      const grade = String(c.grade || '').toUpperCase().trim()
+      const cr = c.credits == null || c.credits === '' ? null : Number(c.credits)
+      if (cr != null && !(cr >= 0 && cr <= 60)) throw new Error(`Credits of ${code} do not look right: ${c.credits}`)
+      const t = known(code)
+      if (!t) {
+        const w = words(c.title)
+        const guess = [...new Set([...Object.keys(D.byCode), ...Object.keys(D.past)])].filter((k) => near(code, k)).map((k) => ({ k, t: known(k), n: w.size ? [...words(known(k))].filter((x) => w.has(x)).length / Math.max(w.size, words(known(k)).size || 1) : 0 })).sort((x, y) => y.n - x.n).filter((x) => x.n >= 0.5).slice(0, 2)
+        check.push(`${code}${c.title ? ` (${c.title})` : ''}: not in the records since 2022${guess.length ? `. Could it be ${guess.map((g) => `${g.k} ${g.t}`).join(' or ')}?` : r_first(s.semester)}`)
+      } else if (c.title && words(c.title).size && words(t).size && ![...words(c.title)].some((x) => words(t).has(x))) check.push(`${code}: the transcript says "${c.title}" but the records say "${t}"`)
+      const kind = gradeKind(grade)
+      if (kind === 'unknown') check.push(`${code}: grade "${grade}" not recognised, so it is not counted`)
+      return { sem: s.semester, code, title: c.title || t, cr: cr ?? D.byCode[code]?.cr ?? null, assumed: cr == null, grade, kind, tag: String(c.tag || '') }
+    })
+  }).sort((x, y) => x.sem - y.sem)
+
+  // a course passed at any point is done; later attempts replace failed ones
+  const passed = {}
+  rows.filter((r) => r.kind === 'passed').forEach((r) => { passed[r.code] = r })
+  const failed = [...new Set(rows.filter((r) => r.kind === 'failed' && !passed[r.code]).map((r) => r.code))]
+  const pending = rows.filter((r) => r.kind === 'pending' && !passed[r.code])
+  const done = Object.values(passed)
+  const extra = (r) => /minor|hono|additional|\balc\b/i.test(r.tag)
+  const isSem = (r) => /seminar/i.test(r.title || '')
+  const isProj = (r) => r.sem >= 7 && /project/i.test(r.title || '')
+  const first = done.filter((r) => r.sem <= 2)
+  const main = [...done, ...pending].filter((r) => r.sem > 2 && !extra(r))
+  const fmt = (r) => (r.cr == null ? r.code : `${r.code}=${r.cr}`)
+  const plain = main.filter((r) => !isSem(r) && !isProj(r))
+
+  const spi = (list) => {
+    const l = list.filter((r) => r.grade in POINTS && r.cr)
+    const n = l.reduce((x, r) => x + r.cr, 0)
+    return n ? +(l.reduce((x, r) => x + r.cr * POINTS[r.grade], 0) / n).toFixed(2) : null
+  }
+  // how the student did against the class that semester, by department
+  const by = {}
+  done.filter((r) => r.grade in POINTS).forEach((r) => {
+    const l = D.past[r.code] || []
+    const o = l.find((x) => a.batch && x.s === (r.sem % 2 ? `Autumn ${a.batch + (r.sem - 1) / 2}` : `Spring ${a.batch + r.sem / 2}`))
+    const avg = o?.m ?? D.byCode[r.code]?.g?.m
+    const d = D.byCode[r.code]?.dept || ALIAS[r.code.match(/^[A-Z]+/)?.[0]] || r.code.match(/^[A-Z]+/)?.[0]
+    ;(by[d] ||= []).push({ code: r.code, grade: r.grade, class_avg: avg ?? null, diff: avg == null ? null : POINTS[r.grade] - avg })
+  })
+  const strengths = Object.entries(by).map(([department, l]) => {
+    const x = l.filter((r) => r.diff != null)
+    return { department, courses: l.map((r) => `${r.code} ${r.grade}${r.class_avg == null ? '' : ` (class avg ${r.class_avg})`}`), above_class_avg_by: x.length ? +(x.reduce((n, r) => n + r.diff, 0) / x.length).toFixed(2) : null }
+  }).sort((x, y) => (y.above_class_avg_by ?? -99) - (x.above_class_avg_by ?? -99))
+
+  const doneCodes = done.map((r) => r.code)
+  const semList = [...new Set(rows.map((r) => r.sem))]
+  const hasFirst = semList.includes(1) || semList.includes(2)
+  return {
+    completed_for_search: doneCodes,
+    how_to_use: 'Pass completed_for_search as "completed" to search_courses. It leaves out these courses and their equivalents and checks prerequisites.',
+    ...(check.length && { please_confirm_with_student: [...new Map(check.map((x) => [x.split(/[ :]/)[0], x])).values()] }),
+    semesters: semList.map((n) => {
+      const l = rows.filter((r) => r.sem === n)
+      return { semester: n, credits_passed: l.filter((r) => r.kind === 'passed').reduce((x, r) => x + (r.cr || 0), 0), spi_estimate: spi(l), courses: l.map((r) => `${r.code} ${r.title || ''} (${r.cr ?? '?'} cr, ${r.grade || 'no grade yet'})`.replace('  ', ' ')) }
+    }),
+    cpi_estimate: spi([...done, ...rows.filter((r) => failed.includes(r.code))]),
+    ...(failed.length && { not_cleared: failed }),
+    ...(pending.length && { in_progress: pending.map((r) => r.code) }),
+    ...(rows.some((r) => r.kind === 'audit') && { audited_not_counted: rows.filter((r) => r.kind === 'audit').map((r) => r.code) }),
+    ...(done.some((r) => r.sem > 2 && extra(r)) && { minor_or_additional: done.filter((r) => r.sem > 2 && extra(r)).map((r) => `${r.code} (${r.tag})`) }),
+    strengths,
+    ...(a.programme !== 'other' && {
+      cme_progress: progress(D, {
+        completed: plain.filter((r) => r.kind === 'passed').map(fmt), planned: [...plain.filter((r) => r.kind === 'pending').map(fmt), ...(a.planned || [])],
+        first_year_courses: first.map((r) => r.code), first_year_done: hasFirst ? semList.includes(2) : true,
+        seminars: main.filter(isSem).length, projects: main.filter(isProj).length, lab_slp_pt: a.lab_slp_pt, concentration: a.concentration, minor_department: a.minor_department,
+      }),
+    }),
+    notes: [
+      'SPI and CPI are estimates from the grades given; the official figures are on the transcript.',
+      'First year counts as 64 credits in the CME structure, whatever the listed first-year courses add up to.',
+      ...(rows.some((r) => r.assumed) ? [`Credits were not given for ${rows.filter((r) => r.assumed).map((r) => r.code).join(', ')}, so the catalogue value or 6 was used.`] : []),
+      ...(hasFirst ? [] : ['No first-year semesters were given: ask which DIC and HS1xx courses were done in first year, since those cannot be repeated for a basket.']),
+    ],
+  }
+}
 
 /* ---------- tools ---------- */
 const str = (description, extra) => ({ type: 'string', description, ...extra })
@@ -173,7 +395,9 @@ export const TOOLS = [
       no_prerequisites: bool('Only courses with no listed prerequisites'),
       no_consent: bool('Hide courses that need instructor consent'),
       half_semester: bool('true = only half-semester courses, false = only full-semester'),
-      exclude: arr('Course codes to leave out, e.g. ones already done'),
+      completed: arr('Every course the student has passed. These and their equivalents are left out, and each result says whether its prerequisites are met'),
+      only_eligible: bool('With completed: hide courses whose prerequisites are not met'),
+      exclude: arr('Other course codes to leave out'),
       include_projects: bool('Include seminars, projects and theses (default false unless the query names one)'),
       sort: str('Default is relevance with a query, otherwise grade', { enum: ['relevance', 'grade', 'credits', 'code'] }),
       limit: num('1-50, default 15', { minimum: 1, maximum: 50 }),
@@ -185,6 +409,7 @@ export const TOOLS = [
       const depts = a.department?.length ? new Set(a.department.map(deptOf)) : null
       const conc = a.concentration && CONCENTRATIONS.find((c) => c.id === a.concentration)
       const skip = new Set([...(a.exclude || []), ...(a.fits_with || [])].map((x) => parsePick(x).code))
+      const done = a.completed?.length ? doneSet(D, a.completed.map((x) => norm(String(x).split('=')[0]))) : null
       const base = a.fits_with?.length ? pickSections(D, a.fits_with) : { picked: [], unknown: [] }
       const PROJ = /seminar|project|supervised learning|thesis|dissertation|internship|practical training/i
       const projOk = a.include_projects || PROJ.test(a.query || '')
@@ -194,7 +419,8 @@ export const TOOLS = [
       const to = time(a.latest_end, 'latest_end')
       const timed = free.size || from != null || to != null || base.picked.length
       let hits = D.list.map((c) => ({ c, s: score(c) })).filter(({ c, s }) => {
-        if (!s || skip.has(c.code)) return false
+        if (!s || skip.has(c.code) || done?.has(c.code)) return false
+        if (a.only_eligible && done && /^missing/.test(prereqStatus(c.e.prerequisites, done) || '')) return false
         if (depts && !depts.has(c.dept)) return false
         if (conc && !conc.depts.includes(c.dept)) return false
         if (a.basket && (a.basket === 'any' ? !c.basket || c.basket === 'env_studies' : c.basket !== a.basket)) return false
@@ -239,7 +465,7 @@ export const TOOLS = [
       if (base.unknown.length) notes.push(`Not running this Spring, so ignored for clashes: ${base.unknown.join(', ')}`)
       if (noSlot) notes.push(`${noSlot} otherwise matching course(s) have no fixed slot on record and were left out; check ASC.`)
       if (timed) notes.push('Only the divisions that fit are listed.')
-      return { total: hits.length, showing: `${hits.length ? off + 1 : 0}-${Math.min(off + lim, hits.length)}`, ...(notes.length && { notes }), courses: hits.slice(off, off + lim).map((h) => brief(h.c)) }
+      return { total: hits.length, showing: `${hits.length ? off + 1 : 0}-${Math.min(off + lim, hits.length)}`, ...(notes.length && { notes }), courses: hits.slice(off, off + lim).map((h) => ({ ...brief(h.c), ...(done && c_pre(h.c, done)) })) }
     },
   },
   {
@@ -328,9 +554,45 @@ export const TOOLS = [
     run: () => RULES,
   },
   {
+    name: 'analyse_transcript',
+    title: 'Analyse a transcript',
+    description: 'Use this first whenever the student shares a transcript, grade sheet or semester-wise course list (often as an image). Read every row yourself and pass it here. Returns what is completed, failed, audited or in progress, SPI/CPI estimates, departments where the student beats the class average, possible misread course codes, and full CME degree progress with the courses that can fill unfinished baskets. Send only course rows: never the name, roll number, photo or other personal details. Nothing is stored.',
+    inputSchema: obj({
+      semesters: {
+        type: 'array',
+        description: 'One entry per semester. Number them 1 to 8 from the first semester at IITB, so CME starts at 3. Put summer courses with the semester before them.',
+        items: {
+          type: 'object',
+          properties: {
+            semester: { type: 'integer', description: '1 to 8' },
+            courses: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  code: str('Course code exactly as printed'), title: str('Course name as printed; used to catch misread codes'), credits: num('Credits as printed'),
+                  grade: str('Letter grade as printed (AP, AA, AB ... DD, FR, FF, PP, NP, AU, II, W). Leave out if not graded yet'), tag: str('Course type if printed, e.g. Core, Elective, Minor, Honours, Additional Learning'),
+                },
+                required: ['code'],
+              },
+            },
+          },
+          required: ['semester', 'courses'],
+        },
+      },
+      batch: { type: 'integer', description: 'Year the student joined IITB, e.g. 2025. Used to compare with the right class average' },
+      programme: str('Default cme. Use other for students of any other branch, to skip the CME rules', { enum: ['cme', 'other'] }),
+      planned: arr('Courses planned for coming semesters'),
+      concentration: str('Chosen CME concentration', { enum: CONCENTRATIONS.map((c) => c.id) }),
+      minor_department: str('Department of the minor, if any'),
+      lab_slp_pt: bool('Using Lab/SLP/PT & work visits (18 credits) in place of three electives'),
+    }, ['semesters']),
+    run: transcript,
+  },
+  {
     name: 'cme_progress',
     title: 'CME degree progress',
-    description: 'Checks a CME student\'s completed and planned courses against the programme rules: basket progress, ES250/HS250, credits out of 260, the 30-credit department cap, electives, seminars, projects, concentration lean and minor conflicts. It also lists which courses running this Spring can fill each unfinished basket. The server stores nothing, so pass the full course list each time.',
+    description: 'For a student without a transcript to share (otherwise use analyse_transcript). Checks a CME student\'s completed and planned courses against the programme rules: basket progress, ES250/HS250, credits out of 260, the 30-credit department cap, electives, seminars, projects, concentration lean and minor conflicts. It also lists which courses running this Spring can fill each unfinished basket. The server stores nothing, so pass the full course list each time.',
     inputSchema: obj({
       completed: arr('Courses done from Sem 3 onward. Use CODE, or CODE=credits if the credits are known, e.g. ["EC101","TD602=6"]'),
       planned: arr('Courses planned but not done, same format'),
@@ -342,80 +604,7 @@ export const TOOLS = [
       concentration: str('Chosen concentration', { enum: CONCENTRATIONS.map((c) => c.id) }),
       minor_department: str('Department of the minor, if any'),
     }),
-    run(D, a) {
-      const fy = new Set((a.first_year_courses || []).map(norm))
-      const assumed = []
-      const ignored = []
-      const seen = new Set()
-      const read = (list, done) => (list || []).map((x) => {
-        const [c, v] = String(x).split('=')
-        const code = norm(c)
-        if (seen.has(code)) return null
-        seen.add(code)
-        if (fy.has(code)) { ignored.push(code); return null }
-        const known = D.byCode[code]
-        const cr = v != null && v !== '' ? Number(v) : known?.cr
-        if (v != null && !Number.isFinite(cr)) throw new Error(`Credits in "${x}" are not a number`)
-        if (cr == null) assumed.push(code)
-        const pre = code.match(/^[A-Z]+/)?.[0] || ''
-        return { code, title: known?.title || D.past[code]?.[0]?.n || null, cr: cr ?? 6, dept: known?.dept || ALIAS[pre] || pre, done, found: !!(known || D.past[code]) }
-      }).filter(Boolean)
-      const all = [...read(a.completed, true), ...read(a.planned, false)]
-      const fill = Object.fromEntries(BASKETS.map((b) => [b.id, { done: 0, planned: 0, courses: [] }]))
-      const electives = []
-      all.forEach((e) => {
-        const b = basketOf(e.code)
-        if (ENV_STUDIES.includes(e.code)) return
-        const f = b && fill[b.id]
-        if (f && f.done + f.planned < BASKET_CR) { f[e.done ? 'done' : 'planned'] += e.cr; f.courses.push(e.code + (e.done ? '' : ' (planned)')) } else electives.push(e)
-      })
-      const baskets = BASKETS.map((b) => {
-        const f = fill[b.id]
-        const t = f.done + f.planned
-        return {
-          basket: b.name, credits: `${t}/${BASKET_CR}`, status: f.done >= BASKET_CR ? 'done' : t >= BASKET_CR ? 'planned' : 'short', courses: f.courses,
-          ...(t < BASKET_CR && { running_this_spring: D.list.filter((c) => c.basket === b.id && !seen.has(c.code) && !fy.has(c.code)).map((c) => `${c.code} ${c.title} (${c.cr} cr${c.g ? `, avg ${c.g.m}` : ''})`) }),
-        }
-      })
-      const dep = {}
-      const lean = {}
-      electives.forEach((e) => {
-        dep[e.dept] = (dep[e.dept] || 0) + e.cr
-        const k = CONCENTRATIONS.find((c) => c.depts.includes(e.dept))?.name || 'Other'
-        lean[k] = (lean[k] || 0) + e.cr
-      })
-      const warnings = []
-      baskets.filter((b) => b.status === 'short').forEach((b) => warnings.push(`${b.basket} basket has ${b.credits} credits`))
-      const env = ENV_STUDIES.filter((c) => !seen.has(c))
-      if (env.length) warnings.push(`${env.join(' and ')} missing (Sem 3 requirement, 3 credits each)`)
-      Object.entries(dep).forEach(([d, c]) => c > DEPT_CAP && warnings.push(`${c} elective credits from ${d}: over the ${DEPT_CAP}-credit department cap`))
-      if (a.minor_department) {
-        const m = deptOf(a.minor_department)
-        const cn = CONCENTRATIONS.find((c) => c.id === a.concentration)
-        if (cn?.depts.includes(m)) warnings.push(`A minor in ${m} falls inside the ${cn.name} concentration; it must be outside`)
-        const dbl = BASKETS.flatMap((b) => fill[b.id].courses.map((x) => x.split(' ')[0])).filter((c) => all.find((e) => e.code === c)?.dept === m)
-        if (dbl.length) warnings.push(`${dbl.join(', ')} already count as foundation, so they cannot also count for the ${m} minor`)
-      }
-      const nf = all.filter((e) => !e.found).map((e) => e.code)
-      if (nf.length) warnings.push(`No record found for ${nf.join(', ')}: check the code`)
-      const extra = (a.seminars || 0) * 4 + (a.projects || 0) * 6 + (a.lab_slp_pt ? 18 : 0)
-      const sum = (d) => all.filter((e) => e.done === d).reduce((s, e) => s + e.cr, 0)
-      const first = a.first_year_done === false ? 0 : FIRST_YEAR
-      const total = first + sum(true) + sum(false) + extra
-      return {
-        credits: { first_year: first, completed: sum(true), planned: sum(false), seminars_projects_lab: extra, total, remaining: Math.max(0, TOTAL - total), degree: TOTAL },
-        baskets, env_studies: ENV_STUDIES.map((c) => ({ code: c, status: !seen.has(c) ? 'missing' : all.find((e) => e.code === c)?.done ? 'done' : 'planned' })),
-        electives: { courses: electives.map((e) => `${e.code}${e.title ? ` ${e.title}` : ''} (${e.cr} cr${e.done ? '' : ', planned'})`), slots_needed: a.lab_slp_pt ? 18 : 21, filled: electives.length },
-        seminars: `${a.seminars || 0}/4`, projects: `${a.projects || 0}/2`,
-        elective_credits_by_department: dep, concentration_lean: lean, warnings,
-        notes: [
-          'Courses beyond the first 6 credits in a basket are counted as electives.',
-          'Concentration lean is by department and approximate; the IDPC and the faculty advisor decide what counts.',
-          ...(assumed.length ? [`Assumed 6 credits for ${assumed.join(', ')} (not running this Spring); pass CODE=credits to correct it.`] : []),
-          ...(ignored.length ? [`Left out as first-year courses: ${ignored.join(', ')}`] : []),
-        ],
-      }
-    },
+    run: progress,
   },
   {
     name: 'past_courses',
@@ -459,8 +648,9 @@ export const TOOLS = [
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Course data for IIT Bombay, Spring 2026-27 (semester code spring 2027), plus past grading and the CME B.S. rules.
 Use these tools rather than general knowledge for anything about courses, slots, professors or grades here.
-To plan a semester: for a CME student call cme_progress with their completed courses first; find candidates with search_courses (pass fits_with); then confirm the final set with check_timetable before recommending it.
-The server keeps no user data: ask for completed courses if the chat, project or memory does not already have them. Remind users to confirm slots, seats and eligibility on ASC before registering.`
+If the student shares a transcript image or PDF, read every course row and call analyse_transcript once, sending no name or roll number; show the student any please_confirm_with_student items. In later chats reuse the transcript from the project files if it is there.
+To plan a semester: start from analyse_transcript (or cme_progress if there is no transcript); find candidates with search_courses (pass completed and fits_with); then confirm the final set with check_timetable before recommending it.
+The server keeps no user data: ask for the transcript or completed courses if the chat, project or memory does not already have them. Remind users to confirm slots, seats and eligibility on ASC before registering.`
 
 const check = (schema, args) => {
   if (args == null || typeof args !== 'object' || Array.isArray(args)) throw new Error('Arguments must be an object')
@@ -472,6 +662,8 @@ const check = (schema, args) => {
     if (v == null) continue
     if (p.type === 'array' && typeof v === 'string') v = v.split(',').map((s) => s.trim()).filter(Boolean)
     if (p.type === 'number' && typeof v === 'string' && v.trim() !== '') v = Number(v)
+    if (p.type === 'array' && p.items.type === 'object') { if (!Array.isArray(v) || v.length > 12) throw new Error(`"${k}" must be a list of up to 12 entries`); out[k] = v; continue }
+    if (p.type === 'integer') { v = Number(v); if (!Number.isInteger(v)) throw new Error(`"${k}" must be a whole number`); out[k] = v; continue }
     const ok = p.type === 'array' ? Array.isArray(v) && v.every((x) => typeof x === 'string') && v.length <= 80 : p.type === 'number' ? Number.isFinite(v) : typeof v === p.type
     if (!ok) throw new Error(`"${k}" must be ${p.type === 'array' ? 'a list of strings' : `a ${p.type}`}`)
     if (p.type === 'string' && v.length > 300) throw new Error(`"${k}" is too long`)
@@ -493,7 +685,7 @@ export async function rpc(msg) {
       return ok({
         protocolVersion: VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'iitb-course-finder', title: 'IITB Course Finder', version: '1.0.0', websiteUrl: SITE },
+        serverInfo: { name: 'iitb-course-finder', title: 'IITB Course Finder', version: '1.1.0', websiteUrl: SITE },
         instructions: INSTRUCTIONS,
       })
     case 'ping': return ok({})
