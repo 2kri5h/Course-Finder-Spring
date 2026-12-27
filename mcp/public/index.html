@@ -1,4 +1,10 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IITB Course Finder connector</title>
 <style>body{max-width:38rem;margin:12vh auto;padding:0 1.25rem;font:16px/1.6 system-ui,sans-serif;color:#eee;background:#1b1728}a{color:#cfc3f5}code{display:block;padding:.75rem 1rem;background:#2b273b;border-radius:.6rem;overflow-wrap:anywhere}</style>
 <h1>IITB Course Finder for Claude</h1><p>Unofficial, read-only course data for Spring 2026-27. Add this address to Claude as a custom connector:</p><code id="u">/mcp</code>
-<p>Then ask, for example, "Which Economics courses fit with CS213 and DE250?" Always confirm slots on ASC.</p><p><a href="https://2kri5h.github.io/Course-Finder-Spring/">Open the website</a></p><script>document.getElementById('u').textContent=location.origin+'/mcp'</script></html>
+<p id="s">Checking the server…</p><p>Then ask, for example, "Which Economics courses fit with CS213 and DE250?" Always confirm slots on ASC.</p><p><a href="https://2kri5h.github.io/Course-Finder-Spring/">Open the website</a></p><script>document.getElementById('u').textContent=location.origin+'/mcp'
+const el=document.getElementById('s')
+const call=(method,params)=>fetch('/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}).then(r=>r.json())
+Promise.all([call('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'status',version:'1'}}),call('tools/list',{}),call('tools/call',{name:'check_timetable',arguments:{courses:['EC101','CS213','DE250']}})]).then(([i,l,t])=>{
+const r=JSON.parse(t.result.content[0].text)
+el.textContent='Working: '+l.result.tools.length+' tools ('+i.result.serverInfo.title+'). Sample check: '+r.courses.map(c=>c.code).join(' + ')+' = '+r.total_credits+' credits, '+(r.clash_free?'no clashes.':'clashes found.')
+}).catch(e=>{el.textContent='The server is not answering right now: '+e.message})</script></html>
