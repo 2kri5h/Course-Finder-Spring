@@ -41,7 +41,7 @@ async function getJSON(name) {
   throw new Error(`Course data could not be loaded (${last?.message}). Try again in a minute.`)
 }
 // the source glues names with a role letter: "Puja PadhiI - Radeef Chundakkadan"
-const splitProfs = (l) => [...new Set((l || []).flatMap((n) => n.split(/[IA] - /)).map((n) => n.trim()).filter(Boolean))]
+const splitProfs = (l) => [...new Set((l || []).flatMap((n) => n.split(/[IAC] - /)).map((n) => n.trim()).filter(Boolean))]
 export function build(raw, grades) {
   const list = raw.map((c) => {
     const code = norm(c.c)
